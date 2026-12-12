@@ -57,7 +57,7 @@ export function accountSaveSummary(snapshot) {
 }
 
 export function createDeviceAccountSaves({storage=globalThis.localStorage, store=createStudyArchiveStore(), external=!!globalThis.indexedDB}={}) {
-  async function read(kind, raw) {
+  async function read(kind, raw, includeEmpty=false) {
     if (raw === null || raw === undefined) return null;
     const key = saveType(kind).key;
     let value;
@@ -73,13 +73,13 @@ export function createDeviceAccountSaves({storage=globalThis.localStorage, store
     if (value === null) return null;
     const snapshot = validateAccountSave(kind, {format:ACCOUNT_SAVE_FORMAT, kind, value});
     if (kind === 'study' && !value.startedAt && !Object.keys(value.answers).length && !value.archives.length) return null;
-    if (kind === 'galleries' && !value.galleries.length) return null;
-    if (kind === 'collection' && !Object.keys(value.saved).length && !value.sessions.length) return null;
+    if (kind === 'galleries' && !includeEmpty && !value.galleries.length) return null;
+    if (kind === 'collection' && !includeEmpty && !Object.keys(value.saved).length && !value.sessions.length) return null;
     return snapshot;
   }
 
   const recoveryKey = (ownerId, kind) => 'art-atlas-account-recovery:' + ownerId + ':' + saveType(kind).id;
-  const capture = kind => read(kind, storage.getItem(saveType(kind).key));
+  const capture = (kind,includeEmpty=false) => read(kind, storage.getItem(saveType(kind).key),includeEmpty);
   async function recovery(ownerId, kind) {
     const snapshot = await store.get(recoveryKey(ownerId, kind));
     return snapshot ? validateAccountSave(kind, snapshot) : null;

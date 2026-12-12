@@ -1,3 +1,4 @@
+import {committed} from './commit-event.mjs';
 import { createInteractions } from './interactions.mjs';
 import {artworkImageAttributes} from './artwork-image.mjs';
 import {renderArtworkContext} from './artwork-context.mjs';
@@ -40,7 +41,7 @@ createProfileResponseTabs({app});
 createProfileReadingTabs({app});
 function persist(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { storageAvailable = false; } }
 function updateCollection(change){
-  try{const latest=collectionRecord(JSON.parse(localStorage.getItem(COLLECTION_KEY)||'null')),next=change(latest);localStorage.setItem(COLLECTION_KEY,JSON.stringify(next));collection=next;collectionNotice='';return true;}
+  try{const latest=collectionRecord(JSON.parse(localStorage.getItem(COLLECTION_KEY)||'null')),next=change(latest);localStorage.setItem(COLLECTION_KEY,JSON.stringify(next));committed(COLLECTION_KEY);collection=next;collectionNotice='';return true;}
   catch{storageAvailable=false;collectionNotice='Your collection could not be saved. Its stored data has been retained.';return false;}
 }
 function save() { persist(STORAGE_KEY, state); }

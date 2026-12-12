@@ -29,3 +29,93 @@ dialog{padding:28px 32px;background:#f7f5f0;color:#3c342a;border:0;max-width:cal
   .explorer-list{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:0 0 10px;gap:20px}
   .explorer-list button{flex:0 0 auto;white-space:nowrap}
 }
+
+/* Additional examples share the existing pattern explorer's layout. */
+.profile-stage,.sample-profiles{display:contents}
+/* Keep the index and the picture on the same page, with one scroll position. */
+html:has(.tg-stage),body:has(.tg-stage){height:auto;overflow:visible}
+#profile-explorer:has(.tg-stage){height:auto;display:block;padding-bottom:18px}
+.tg-stage .explorer-heading{margin-bottom:clamp(22px,4vh,48px)}
+.tg-stage .explorer-body{align-items:start;max-width:1110px;margin:auto}
+.tg-stage .explorer-list,.tg-stage .explorer-detail{overflow:visible;scrollbar-gutter:auto;padding:0}
+.tg-stage .explorer-list{gap:0}
+.tg-stage .explorer-list button{font-size:15px;padding:clamp(4px,calc(3.125dvh - 17px),10px) 0}
+.tg-reading h2{scroll-margin-top:22px}
+.tg-reading .explorer-pictures button{display:flex;justify-content:center}
+.tg-reading .explorer-pictures figcaption{text-align:center}
+.tg-browse{display:none}
+.tg-compare{margin-top:18px;font-size:13px;color:var(--lens-colour)}
+.tg-compare summary{display:flex;align-items:center;gap:10px;width:fit-content;cursor:pointer;padding:10px 0;list-style:none}
+.tg-compare[open] summary span{transform:rotate(45deg)}
+.tg-compare>div{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.tg-compare button{display:grid;gap:5px;padding:11px 0;text-align:left;color:#645b50;line-height:1.45}
+.tg-compare button span{color:var(--detail)}
+.tg-compare button:hover span{text-decoration:underline;text-underline-offset:4px}
+@media(min-width:801px) and (min-height:680px){
+ .tg-reading{position:sticky;top:26px}
+ .tg-reading:has(details[open]){position:static}
+}
+.tg-letters span,.explorer-list [data-code][aria-pressed=true] small span{color:var(--letter)}
+.explorer-list [data-code] small{font-size:10px;letter-spacing:.06em}
+.explorer-list [data-code][aria-pressed=true]{color:#514536}
+.tg-stage .explorer-list [data-code]{color:#675f56}
+.tg-stage .explorer-list [data-code] i{background:var(--type-ink);opacity:.45}
+.tg-stage .explorer-list [data-code]:is([aria-pressed=true],:hover){color:var(--type-ink)}
+.tg-stage .explorer-list [data-code]:is([aria-pressed=true],:hover) i{opacity:1}
+.tg-reading h2,.tg-stage .tg-browse{color:var(--lens-colour)}
+.tg-reading .explorer-detail-heading>p:last-child{color:#584f46;font-size:15px;line-height:1.55;max-width:60ch}
+.tg-reading .explorer-example>p{font-size:14px;max-width:62ch;line-height:1.55}
+.tg-reading .explorer-pictures[data-count="1"]{max-width:425px}
+.tg-reading .explorer-pictures button{height:clamp(135px,25vh,250px)}
+.tg-reading h2 small{font-size:12px;color:var(--lens-colour);letter-spacing:.08em;margin-left:9px}
+
+.sample-panel{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start;gap:clamp(35px,5vw,80px);min-height:0;overflow-y:auto;padding:6px 0 20px;width:100%;max-width:1040px;margin:0 auto}
+.sample-panel .explorer-detail{padding:0;overflow:visible}
+.sample-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+.sample-pair figure{display:grid;grid-template-rows:subgrid;grid-row:span 3}
+.sample-pair figure>button{height:clamp(120px,25vh,230px);padding:0;cursor:zoom-in}
+.sample-pair img{width:100%;height:100%;object-fit:contain}
+.sample-pair figcaption{font-size:12px;line-height:1.5;color:#665a4a;margin:12px 0}
+.sample-pair small{display:block;font-size:10px;color:#928573;margin-top:3px}
+.sample-pair label{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:11px;margin:5px 0;color:var(--tone)}
+.sample-pair output{font-variant-numeric:tabular-nums}
+.sample-pair input{width:100%;margin:0;grid-column:1/-1;cursor:pointer;height:24px;appearance:none;background:linear-gradient(#bbb3a8,#bbb3a8) center/100% 1px no-repeat,linear-gradient(#bbb3a8,#bbb3a8) center/1px 6px no-repeat}
+.sample-pair input:focus-visible{outline:1px solid var(--tone);outline-offset:3px}
+.sample-pair input:is(:hover,:focus-visible)::-webkit-slider-thumb{box-shadow:0 0 0 4px color-mix(in srgb,var(--tone) 12%,transparent)}
+.sample-pair input::-webkit-slider-thumb{appearance:none;height:11px;width:11px;background:var(--tone);border-radius:50%}
+.sample-pair input::-moz-range-thumb{width:9px;height:9px;background:var(--tone);border:none}
+.sample-reading>p{font-size:13px;color:#897a68;line-height:1.7}
+.sample-reading em{font-style:normal;color:#54493b}
+.sample-reading .explorer-example{margin-top:23px}
+.sample-panel details{margin-top:18px;font-size:12px;line-height:1.6}
+.sample-panel summary{color:#80705d;cursor:pointer}
+.sample-actions{display:flex;gap:24px;margin-top:14px}
+.sample-actions button{font-size:12px;color:#827665;padding:10px 0}
+.sample-actions button:first-child{color:var(--lens-colour)}
+.sample-actions button:hover{color:#302d29}
+@media(max-width:800px){
+ .explorer-top{font-size:11px;gap:12px;white-space:nowrap}.explorer-links{gap:8px 16px;justify-content:flex-end;flex-wrap:wrap}
+ .sample-profiles .explorer-lenses{justify-content:center}
+ .sample-panel{grid-template-columns:1fr;gap:16px;overflow:visible}
+ .sample-pair{gap:0 18px}
+ .sample-pair figure>button{height:clamp(120px,38vw,210px)}
+ .sample-panel .explorer-detail h2{font-size:24px}
+ .tg-stage .explorer-body{gap:16px}
+ .tg-stage .explorer-heading{margin-bottom:4px}
+ .tg-browse{display:block;justify-self:center;padding:12px;color:#55759a;font-size:12px}
+ .tg-browse[aria-expanded=false]+.explorer-list{display:none}
+ .tg-stage .explorer-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+ .tg-stage .explorer-list button{white-space:normal;line-height:1.3;font-size:13px;min-height:42px;width:100%}
+ .tg-stage .explorer-list small{display:none}
+ .tg-reading .explorer-pictures{margin:18px 0}
+}
+@media(max-width:490px){
+ .explorer-links{display:grid;grid-template-columns:auto auto;grid-auto-flow:column;grid-template-rows:auto auto;justify-items:end;gap:10px 18px}
+ .sample-profiles .explorer-lenses{max-width:300px}
+}
+@media(min-width:860px){
+ #explorer-art[open]:has(.art-qualities[open]){display:grid;grid-template-columns:1.2fr 1fr;grid-template-rows:auto minmax(0,1fr);column-gap:32px;height:min(810px,92dvh)}
+ #explorer-art:has(.art-qualities[open])>button{grid-column:1/-1;justify-self:end}
+ #explorer-art:has(.art-qualities[open]) .explorer-art-image>img{max-height:100%}
+ #explorer-art:has(.art-qualities[open]) footer{max-height:100%;align-self:start;padding-right:16px}
+}

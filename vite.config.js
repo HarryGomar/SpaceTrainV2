@@ -72,7 +72,11 @@ export default ({mode}) => ({
         sourcemap: true, // Add sourcemap
         rollupOptions:
         {
+            output: {
+                entryFileNames: chunk => chunk.name === 'atlasUploads' ? 'art-atlas/auto-upload.mjs' : 'assets/[name]-[hash].js'
+            },
             input: {
+                atlasUploads: fileURLToPath(new URL('./src/art-atlas/auto-upload.mjs', import.meta.url)),
                 portfolio: fileURLToPath(new URL('./src/index.html', import.meta.url)),
                 artAtlasAccount: fileURLToPath(new URL('./src/art-atlas/account.html', import.meta.url))
             }

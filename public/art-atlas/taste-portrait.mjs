@@ -28,6 +28,8 @@ import {buildTastePatterns} from './taste-patterns.mjs';
 import {buildTasteBoundaries} from './taste-boundaries.mjs';
 import ARTWORK_ATTRIBUTE_REVIEWS from './artwork-attribute-reviews.json' with {type:'json'};
 import {buildRecommendationMemory,wasPreviouslyPresented} from './recommendation-memory.mjs';
+import {quizReading} from './quiz-reading.mjs';
+import {answerConnections} from './answer-connections.mjs';
 import {buildProfileIntelligence,appealInvestigationReadings} from './profile-intelligence.mjs';
 import {buildTasteInquiry,qualifyAppealPatterns} from './taste-inquiry.mjs';
 
@@ -312,7 +314,7 @@ export function buildTastePortrait({works=[],rounds=[],answers={},records=[],sav
   const themes=[...facets.themes,...responsePortrait.themes].sort((a,b)=>(b.favouriteWorkCount||0)-(a.favouriteWorkCount||0)||b.priority-a.priority),leadingThemes=themes.slice(0,2),orderedObservations=observations.sort((a,b)=>b.priority-a.priority),summaryFinding=leadingThemes.length?orderedObservations.find(item=>item.id===leadingThemes[0].findingIds[0]):orderedObservations.find(item=>item.module!=='exceptions')||curatorialObservations[0];
   const summaryBasis=!leadingThemes.length?'observed-comparisons':preferenceBasis.absoluteScaleAvailable||preferenceBasis.favourites.length?'qualified-positive-patterns':leadingThemes.some(theme=>['exact-set-local-choices','matched-preference'].includes(theme.basis))?'qualified-local-comparisons':'qualified-response-patterns';
   const axesProfile=buildTasteAxes({works,rounds,answers}),tastePatterns=buildTastePatterns({works,rounds,answers,annotationReviews:ARTWORK_ATTRIBUTE_REVIEWS,recommendationHistory}),tasteBoundaries=buildTasteBoundaries({works,rounds,answers,annotationReviews:ARTWORK_ATTRIBUTE_REVIEWS});
-  const inquiryState=buildTasteInquiry({works,rounds,answers,annotationReviews:ARTWORK_ATTRIBUTE_REVIEWS});
+  const inquiryState=buildTasteInquiry({works,rounds,answers,includeSignature:true,responseMaps:responsePortrait.reportedGridMaps,annotationReviews:ARTWORK_ATTRIBUTE_REVIEWS});
   tastePatterns.patterns=qualifyAppealPatterns(tastePatterns.patterns,inquiryState);
   for(const field of ['patterns','candidates','associations'])tastePatterns.continuous[field]=qualifyAppealPatterns(tastePatterns.continuous[field],inquiryState);
   if(tastePatterns.readingSummary&&!tastePatterns.readingSummary.patternIds.every(id=>tastePatterns.patterns.some(p=>p.id===id&&p.summaryEligible)))tastePatterns.readingSummary=null;
@@ -375,7 +377,23 @@ export function buildTastePortrait({works=[],rounds=[],answers={},records=[],sav
   });
   if (favouriteSummary) {
     portrait.favouriteSummary = favouriteSummary;
-    if (portrait.profileSummary.basis !== 'explicit-choice-contrast') portrait.profileSummary = favouriteSummary;
+    if (!['explicit-choice-contrast','direct-response-reading','direct-context-reports','prospectively-tested-appeal','recurring-observed-appeal'].includes(portrait.profileSummary.basis)) portrait.profileSummary = favouriteSummary;
+  }
+  portrait.signature=inquiryState.signature;
+  portrait.reading=inquiryState.reading;
+  portrait.answerConnections=answerConnections(portrait,works,rounds);
+  portrait.quizReading=quizReading(portrait,works);
+  const story=portrait.reading;
+  if(story&&['chosen-favourites','prospectively-tested-appeal','recurring-observed-appeal'].includes(portrait.profileSummary.basis)){
+    portrait.summaryBeforeReading=portrait.profileSummary;
+    portrait.profileSummary={title:story.title,text:story.text,basis:'personal-reading',
+      workIds:story.workIds,findingIds:[story.id],threads:story.qualities};
+  }else if(inquiryState.qualities.length&&['chosen-favourites','prospectively-tested-appeal','recurring-observed-appeal'].includes(portrait.profileSummary.basis)){
+    const threads=inquiryState.qualities.slice(0,2),lead=threads[0];
+    portrait.summaryBeforeReading=portrait.profileSummary;
+    portrait.profileSummary={title:threads.map(t=>t.title).join(' & '),threads,basis:'visual-preferences',
+      text:'You gave higher appeal scores to works with '+lead.title.toLowerCase()+' in '+lead.supportingSetCount+' of '+lead.total+' sets.',
+      workIds:lead.workIds.slice(0,2),findingIds:threads.map(t=>t.id)};
   }
   portrait.observations.sort((a,b)=>b.priority-a.priority);
   portrait.nextSteps=unique([...portrait.intelligence.nextSteps,...portrait.nextSteps].map(item=>JSON.stringify(item))).map(item=>JSON.parse(item));

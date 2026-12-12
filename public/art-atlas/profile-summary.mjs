@@ -38,27 +38,33 @@ export function composeFavouriteSummary({works, favourites, patterns}) {
       ? baseline.presentedPoolWithQuality / baseline.presentedPoolKnown : null;
     if (prevalence === 1) return [];
     const lift = prevalence === null ? 0 : examples.length / baseline.selectedKnown - prevalence;
-    return [{pattern, examples, lift}];
+    if (prevalence !== null && lift <= 0) return [];
+    return [{pattern, examples, lift, prevalence}];
   });
   const threads = [];
   const represented = new Set();
   while (threads.length < 3 && candidates.length) {
     const priority = item => item.examples.length + 2 * item.examples.filter(id => !represented.has(id)).length + 4 * item.lift;
     candidates.sort((a, b) => priority(b) - priority(a) || a.pattern.title.localeCompare(b.pattern.title));
-    const {pattern, examples} = candidates.shift();
+    const {pattern, examples, prevalence} = candidates.shift();
     // A second label for almost the same group of paintings adds little.
     if (threads.some(thread => examples.filter(id => thread.workIds.includes(id)).length /
         Math.max(examples.length, thread.workIds.length) >= .8)) continue;
     const phrasing = qualityPhrases[pattern.qualityKey] || pattern.title.toLowerCase();
     const listed = [...examples].sort((a, b) => Number(represented.has(a)) - Number(represented.has(b)));
     listed.forEach(id => represented.add(id));
+    const {selectedKnown,presentedPoolWithQuality,presentedPoolKnown}=pattern.exposureBaseline;
+    const share=examples.length===selectedKnown?`all ${selectedKnown} reviewed favourites`:`${examples.length} of ${selectedKnown} reviewed favourites`;
     threads.push({
       id: pattern.id,
       title: pattern.title,
       qualityKey: pattern.qualityKey,
       channel: 'explicit-favourites',
       profileAnchorId: 'profile-favourites',
-      text: `${name(listed[0])} and ${name(listed[1])} share ${phrasing}.`,
+      text: `${name(listed[0])} and ${name(listed[1])} share ${phrasing}.${prevalence===null?'':' This quality appears in '+share+' and in '+presentedPoolWithQuality+' of '+presentedPoolKnown+' reviewed works overall.'}`,
+      observations:listed.flatMap(id=>pattern.observations?.[id]?[{workId:id,reason:pattern.observations[id]}]:[]).slice(0,2),
+      comparisonCount:prevalence===null?null:presentedPoolKnown,
+      comparisonWithQuality:presentedPoolWithQuality,
       workIds: listed,
       supportingWorkCount: examples.length,
       knownFavouriteCount: pattern.exposureBaseline.selectedKnown,

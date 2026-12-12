@@ -1,4 +1,5 @@
-import {createClient} from '@supabase/supabase-js';
+import {accountClient} from './account-client.mjs';
+import {startUploads} from './account-sync.mjs';
 import {accountSaveSummary, accountSaveTypes, createDeviceAccountSaves} from './account-storage.mjs';
 import {createAccountDatabase} from './account-database.mjs';
 
@@ -23,18 +24,28 @@ function start({url, publishableKey}) {
   const callback = new URL(location.href);
   const fragment = new URLSearchParams(callback.hash.slice(1));
   const returnedFromSignIn = ['code', 'error', 'error_code'].some(key => callback.searchParams.has(key) || fragment.has(key));
-  const client = createClient(url, publishableKey, {auth:{
-    flowType:'pkce',
-    storageKey:'art-atlas-account-auth-v1:'+new URL(url).host,
-    persistSession:true,
-    autoRefreshToken:true,
-    detectSessionInUrl:true
-  }});
+  const client = accountClient({url,publishableKey},true);
   const database = createAccountDatabase(client);
   const device = createDeviceAccountSaves();
   let user = null;
   let generation = 0;
   let busy = false;
+  let uploads = new Map();
+  const sync=startUploads({client,database,device,
+    onStatus(id,states) {
+      uploads=states;
+      if (!busy && id && id===user?.id && [...states.values()].includes('waiting')) showStatus('Checking for changes…');
+    },
+    onSettled(id,states) {
+      if (busy || user?.id!==id) return;
+      const values=[...states.values()];
+      showStatus(values.includes('conflict')?'Copies differ. Restore the account copy or update it from this device.':
+        values.includes('retry')?'Some changes are still on this device. Retrying automatically.':
+        values.includes('paused')?'Some uploads are paused. Choose a copy to resume.':
+        values.includes('saved')?'Changes saved to your account.':'Automatic uploads are on.');
+      void renderSaves(user);
+    }
+  });
 
   async function renderSaves(owner) {
     const view = ++generation;
@@ -66,22 +77,31 @@ function start({url, publishableKey}) {
         ? 'Uploaded · ' + new Date(accountSave.updated_at).toLocaleString()
         : 'No uploaded copy';
       const saveButton = row.querySelector('[data-save]');
-      saveButton.disabled = !localCopy;
-      saveButton.textContent = accountSave ? 'Update copy' : 'Upload copy';
-      saveButton.setAttribute('aria-label', (accountSave ? 'Update copy of ' : 'Upload copy of ') + type.label.toLowerCase());
-      saveButton.addEventListener('click', () => operate(owner, async () => {
-        const fresh = await device.capture(type.id);
-        if (!fresh) throw Error('There is nothing to save from this device.');
-        await database.save(owner.id, type.id, fresh, accountSave?.revision ?? null);
-        return type.label + ' uploaded to your account.';
-      }));
+      const state=uploads.get(type.id);
+      if (state==='conflict' || state==='paused') row.querySelector('[data-account]').textContent += ' · Automatic upload paused';
+      saveButton.disabled = !localCopy || state==='waiting' || state==='saved';
+      saveButton.textContent = state==='saved'?'Up to date':accountSave ? 'Update copy' : 'Upload copy';
+      saveButton.setAttribute('aria-label', saveButton.textContent+' · '+type.label.toLowerCase());
+      saveButton.addEventListener('click', () => {
+        if (accountSave && !window.confirm('Replace the account copy of '+type.label.toLowerCase()+' with this device’s copy?')) return;
+        void operate(owner, type.id, async () => {
+          const fresh = await device.capture(type.id);
+          if (!fresh) throw Error('There is nothing to save from this device.');
+          const row=await database.save(owner.id,type.id,fresh,accountSave?.revision??null,accountSave?.updated_at,()=>user?.id===owner.id);
+          await sync.bind(owner.id,type.id,row,fresh);
+          uploads.set(type.id,'saved');
+          return type.label + ' uploaded to your account.';
+        });
+      });
       const restore = row.querySelector('[data-restore]');
       restore.hidden = !accountSave;
       restore.setAttribute('aria-label', 'Restore here · ' + type.label);
-      restore.addEventListener('click', () => operate(owner, async () => {
+      restore.addEventListener('click', () => operate(owner, type.id, async () => {
         const snapshot = await database.open(owner.id, type.id, accountSave.revision);
         if (user?.id !== owner.id) throw Error('This account signed out before the save could be restored.');
         const result = await device.restore(owner.id, type.id, snapshot);
+        await sync.bind(owner.id,type.id,accountSave,snapshot);
+        uploads.set(type.id,'saved');
         return result.previous ? 'Restored to this device. Find your previous copy under Manage copies.' : 'Restored to this device.';
       }));
       const options = row.querySelector('.account-options');
@@ -89,19 +109,23 @@ function start({url, publishableKey}) {
       options.querySelector('summary').setAttribute('aria-label', 'Manage copies of ' + type.label.toLowerCase());
       const recover = row.querySelector('[data-recover]');
       recover.hidden = !prior;
-      recover.addEventListener('click', () => operate(owner, async () => {
+      recover.addEventListener('click', () => operate(owner, type.id, async () => {
         const snapshot = await device.recovery(owner.id, type.id);
         if (!snapshot) throw Error('The previous device copy is unavailable.');
         if (user?.id !== owner.id) throw Error('This account signed out before the save could be restored.');
         await device.restore(owner.id, type.id, snapshot);
-        return 'Previous device copy restored.';
+        sync.pause(owner.id,type.id);
+        uploads.set(type.id,'paused');
+        return 'Previous device copy restored. Upload it to resume automatic saves.';
       }));
       const remove = row.querySelector('[data-remove]');
       remove.hidden = !accountSave;
       remove.addEventListener('click', () => {
         if (window.confirm('Delete the uploaded copy of ' + type.label.toLowerCase() + '?')) {
-          void operate(owner, async () => {
-            await database.remove(owner.id, type.id, accountSave.revision);
+          void operate(owner, type.id, async () => {
+            await database.remove(owner.id, type.id, accountSave.revision,accountSave.updated_at);
+            sync.pause(owner.id,type.id);
+            uploads.set(type.id,'paused');
             return 'Uploaded copy deleted.';
           });
         }
@@ -110,7 +134,7 @@ function start({url, publishableKey}) {
     }
   }
 
-  async function operate(owner, action) {
+  async function operate(owner, kind, action) {
     if (busy || user?.id !== owner.id) return;
     busy = true;
     signOut.disabled = true;
@@ -118,7 +142,10 @@ function start({url, publishableKey}) {
     for (const button of saves.querySelectorAll('button')) button.disabled = true;
     showStatus('Working…');
     try {
-      const message = await action();
+      const message = await sync.run(kind,()=>{
+        if (user?.id!==owner.id) throw Error('The account changed.');
+        return action();
+      });
       if (user?.id === owner.id) showStatus(message);
     } catch (error) {
       if (user?.id === owner.id) showStatus(error?.message || 'The change could not be saved.');

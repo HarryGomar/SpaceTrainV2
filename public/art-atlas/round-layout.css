@@ -355,8 +355,13 @@ body:has(.journey-question) { overflow: hidden; }
   .journey-question .mobile-spectrum-mode #fine-controls button{width:32px;height:32px;flex-basis:32px}
 }
 
-.focus-zoom{display:inline-flex;align-items:center;gap:8px}
-.focus-zoom svg{width:17px;height:17px;flex-shrink:0}
+.focus-zoom{display:inline-flex;align-items:center;gap:6px;cursor:zoom-in;line-height:1.2}
+.focus-zoom svg{width:16px;height:16px;flex-shrink:0}
+.journey-question .placement-layout>.focus-column{row-gap:14px}
+.journey-question .focus-meta .focus-zoom{padding:4px 0 4px 10px;min-height:26px;color:#786e60;text-decoration:none}
+.journey-question .focus-meta .focus-zoom:is(:hover,:focus-visible){color:#302d29}
+@media(max-height:610px){.journey-question .placement-layout>.focus-column{row-gap:11px}}
+@media(max-width:700px){.journey-question .focus-meta .focus-zoom{min-height:36px}.focus-zoom svg{width:18px;height:18px}}
 .mobile-map-toolbar{display:none}
 .journey-question .story-rating>figure>.text-button{margin:0;align-self:center;justify-self:center;min-height:28px;padding:4px 8px}
 @media(max-width:700px){

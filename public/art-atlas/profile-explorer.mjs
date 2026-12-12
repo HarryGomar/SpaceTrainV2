@@ -1,3 +1,4 @@
+import {qualityMarkup} from './painting-qualities.mjs';
 import {PROFILE_READING_LENSES as lenses,PROFILE_READING_CATALOG as catalogue} from './profile-reading-catalog.mjs';
 import {artworkImageAttributes,setArtworkImage} from './artwork-image.mjs';
 import {defaultProfileReading} from './taste-family-definitions.mjs';
@@ -43,7 +44,14 @@ const evidenceCopy={
   'recognition-and-preference':['Actual artist or style matches, including answers left unsure.','Separate preference answers for those same paintings.','The offered labels, known attributions and any earlier name exposure must be recorded.']
 };
 let works=[],selected=defaultProfileReading(readings,location.hash);
-function header(){return `<header class="explorer-top"><a href="./">← Art Atlas</a><div class="explorer-links"><a href="./paintings.html">Paintings ↗</a><a href="./maps.html">Maps ↗</a></div></header><section class="explorer-heading"><h1>Profile patterns</h1></section><nav class="explorer-lenses" aria-label="Profile lenses">${lenses.map((lens,index)=>`<button type="button" data-lens="${lens.id}" data-colour="${index}" aria-pressed="${selected.lensId===lens.id}"><span></span>${labels[lens.id]}</button>`).join('')}</nav><section class="explorer-body"><nav class="explorer-list" aria-label="Readings in this lens"></nav><article class="explorer-detail" aria-live="polite" aria-labelledby="pattern-title" tabindex="0"></article></section>`;}
+const params=new URLSearchParams(location.search);
+const view=params.has('examples')?'examples':params.has('types')||/^#[IN][DO][PB][VM]$/.test(location.hash)?'types':'patterns';
+function header(){
+  const links=[['patterns','Profile patterns'],['types','Taste profiles'],['examples','Comparisons']];
+  const top=`<header class="explorer-top"><a href="./">← Art Atlas</a>
+    <div class="explorer-links">${links.filter(([key])=>key!==view).map(([key,title])=>`<a href="./profiles.html${key==='patterns'?'':'?'+key}">${title} ↗</a>`).join('')}<a href="./paintings.html">Paintings ↗</a><a href="./maps.html">Maps ↗</a></div></header>`;
+  if(view!=='patterns')return top+'<div class="profile-stage"></div>';
+  return top+`<section class="explorer-heading"><h1>Profile patterns</h1></section><nav class="explorer-lenses" aria-label="Profile lenses">${lenses.map((lens,index)=>`<button type="button" data-lens="${lens.id}" data-colour="${index}" aria-pressed="${selected.lensId===lens.id}"><span></span>${labels[lens.id]}</button>`).join('')}</nav><section class="explorer-body"><nav class="explorer-list" aria-label="Readings in this lens"></nav><article class="explorer-detail" aria-live="polite" aria-labelledby="pattern-title" tabindex="0"></article></section>`;}
 function renderSelection(focus=false){
   const index=lenses.findIndex(lens=>lens.id===selected.lensId);app.style.setProperty('--lens-colour',['#a05c43','#4e6d94','#917329','#8c6381','#7465a0','#8b7460'][index]);
   for(const button of app.querySelectorAll('[data-lens]'))button.setAttribute('aria-pressed',String(button.dataset.lens===selected.lensId));
@@ -65,7 +73,12 @@ app.addEventListener('click',event=>{
   const lens=event.target.closest('[data-lens]');if(lens){selected=lenses.find(item=>item.id===lens.dataset.lens)?.readingIds.map(id=>readings.find(item=>item.id===id)).find(Boolean);if(selected)renderSelection();return;}
   const reading=event.target.closest('[data-reading]');if(reading){selected=readings.find(item=>item.id===reading.dataset.reading);renderSelection(true);return;}
   if(event.target.closest('[data-evidence]')){openEvidence();return;}
-  const art=event.target.closest('[data-art]');if(art){const work=works.find(item=>item.id===art.dataset.art),dialog=document.querySelector('#explorer-art');setArtworkImage(dialog.querySelector('img'),work);dialog.querySelector('h2').textContent=work.title;dialog.querySelector('p').textContent=[work.artist,work.date,work.museum].filter(Boolean).join(' · ');dialog.querySelector('a').href=work.sourceUrl;dialog.showModal();}
+  const art=event.target.closest('[data-art]');if(art){const work=works.find(item=>item.id===art.dataset.art),dialog=document.querySelector('#explorer-art');setArtworkImage(dialog.querySelector('img'),work);dialog.querySelector('h2').textContent=work.title;dialog.querySelector('p').textContent=[work.artist,work.date,work.museum].filter(Boolean).join(' · ');dialog.querySelector('a').href=work.sourceUrl;
+    dialog.querySelector('.art-qualities')?.remove();
+    const footer=dialog.querySelector('footer');
+    footer.insertAdjacentHTML('beforeend',qualityMarkup(work,esc));
+    footer.scrollTop=0;
+    dialog.showModal();}
 });
 for(const dialog of document.querySelectorAll('dialog')){
   dialog.querySelector('button').addEventListener('click',()=>dialog.close());
@@ -73,4 +86,15 @@ for(const dialog of document.querySelectorAll('dialog')){
   dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();});
   dialog.addEventListener('toggle',()=>document.body.classList.toggle('explorer-modal-open',!!document.querySelector('dialog[open]')));
 }
-try{const response=await fetch('./artworks.json');if(!response.ok)throw Error('Artwork catalogue unavailable');works=await response.json();app.innerHTML=header();renderSelection();}catch{app.innerHTML='<p class="explorer-loading">The paintings could not load. <a href="./profiles.html">Try again</a></p>';}
+try{const response=await fetch('./artworks.json');if(!response.ok)throw Error('Artwork catalogue unavailable');works=await response.json();app.dataset.view=view;
+  app.innerHTML=header();
+  const stage=app.querySelector('.profile-stage');
+  if(view==='patterns')renderSelection();
+  else if(view==='examples'){
+    const {mountExamples}=await import('./profile-examples.mjs');
+    mountExamples(stage,works,esc);
+  }else{
+    const {mountTypeGallery}=await import('./type-gallery.mjs');
+    mountTypeGallery(stage,works,esc);
+  }
+}catch{app.innerHTML='<p class="explorer-loading">The paintings could not load. <a href="./profiles.html">Try again</a></p>';}

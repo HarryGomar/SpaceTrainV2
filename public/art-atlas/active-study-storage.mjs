@@ -1,3 +1,4 @@
+import {committed} from './commit-event.mjs';
 import {createStudyArchiveStore} from './study-archives.mjs';
 
 export const ACTIVE_STUDY_STORAGE='art-atlas-active-indexeddb-v1';
@@ -33,13 +34,13 @@ export function createActiveStudyPersistence({storageKey,storage=globalThis.loca
     let raw;try{raw=typeof job.value==='function'?job.value():job.value;if(typeof raw!=='string')throw Error('The quiz save must be serialized text.');}catch(error){return fail(error);}
     if(job.generation!==generation)return false;
     const previous=previousReference();
-    if(!external||raw.length<=inlineLimit&&!previous){try{storage.setItem(storageKey,raw);lastResult=true;return true;}catch(error){return fail(error);}}
+    if(!external||raw.length<=inlineLimit&&!previous){try{storage.setItem(storageKey,raw);committed(storageKey);lastResult=true;return true;}catch(error){return fail(error);}}
     const id='active:'+storageKey+':'+writer+':'+(++serial),next={activeStorage:ACTIVE_STUDY_STORAGE,storageKey,id,...(job.sessionId?{sessionId:job.sessionId}:{}),savedAt:Date.now()};
     try{
       await store.put(id,{activeStorage:ACTIVE_STUDY_STORAGE,storageKey,serialized:raw});
       if(job.generation!==generation){await remove(id);return false;}
       // Publishing first would turn a failed transaction into a lost quiz.
-      storage.setItem(storageKey,JSON.stringify(next));
+      storage.setItem(storageKey,JSON.stringify(next));committed(storageKey);
       lastResult=true;await remove(previous?.id);return true;
     }catch(error){await remove(id);return job.generation===generation?fail(error):false;}
   }
@@ -50,7 +51,7 @@ export function createActiveStudyPersistence({storageKey,storage=globalThis.loca
     running=false;settleIdle();
   }
   function save(value,{sessionId}={}){
-    if(!external){try{const raw=typeof value==='function'?value():value;if(typeof raw!=='string')throw Error('The quiz save must be serialized text.');storage.setItem(storageKey,raw);lastResult=true;return Promise.resolve(true);}catch(error){return Promise.resolve(fail(error));}}
+    if(!external){try{const raw=typeof value==='function'?value():value;if(typeof raw!=='string')throw Error('The quiz save must be serialized text.');storage.setItem(storageKey,raw);committed(storageKey);lastResult=true;return Promise.resolve(true);}catch(error){return Promise.resolve(fail(error));}}
     return new Promise(resolve=>{const waiters=pending?.waiters||[];waiters.push(resolve);pending={value,sessionId,generation,waiters};schedule();});
   }
   function flush(){if(timer!==null){clearTimeout(timer);timer=null;}if(pending&&!running)void drain();if(!pending&&!running)return Promise.resolve(lastResult);return new Promise(resolve=>idle.push(resolve));}

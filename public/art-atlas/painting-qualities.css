@@ -1,0 +1,13 @@
+dialog .art-qualities{max-width:640px;text-align:left;font:12px/1.6 Arial,Helvetica,sans-serif;color:#665a4a;margin:5px 0}
+dialog .art-qualities summary{cursor:pointer;color:#a05c43;padding:4px 0}
+dialog .art-qualities dl{display:grid;gap:12px;margin:10px 0 16px}
+dialog .art-qualities dd{margin:0}
+dialog .art-qualities dl>div{display:block}
+#explorer-art .art-qualities p,#painting-view .art-qualities p{margin:12px 0;font-size:11px;color:#64635a}
+#explorer-art .art-qualities a,#painting-view .art-qualities a{color:#a05c43;margin:0;padding:0;font:inherit;text-decoration:none}
+.art-range{display:grid;grid-template-columns:1fr 24% 1fr;gap:10px;align-items:center;padding:6px 0;font-size:11px}
+.art-range span:last-child{text-align:right}
+.art-range meter{appearance:none;width:100%;height:2px;border:0;background:#dddcd6}
+.art-range meter::-webkit-meter-bar{border:0;background:#dddcd6}
+.art-range meter::-webkit-meter-optimum-value{background:#a05c43}
+.art-range meter::-moz-meter-bar{background:#a05c43}

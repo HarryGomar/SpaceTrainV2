@@ -1,3 +1,5 @@
+import {qualityMarkup} from './painting-qualities.mjs';
+import {committed} from './commit-event.mjs';
 import {buildPaintingGallery,filterPaintingGallery,paintingSearchText,nextGalleryContext,GALLERY_CONTEXT_KEY} from './painting-gallery-data.mjs';
 import {updateArtworkCorners} from './artwork-corners.mjs';
 import {artworkImageAttributes,setArtworkImage} from './artwork-image.mjs';
@@ -35,6 +37,8 @@ function shell(){
   const controls=document.createElement('details');controls.className='pg-collection-menu';controls.innerHTML='<summary>Manage saved <span aria-hidden="true">⌄</span></summary><div class="pg-collection-actions"><button type="button" data-collection-action="add-favourites">Add quiz favourites</button><button type="button" data-collection-action="add-liked">Add paintings you liked</button><p>Liked paintings include favourites and positive appeal ratings.</p><button type="button" data-collection-action="reset">Reset saved paintings</button><button type="button" data-collection-action="undo" hidden>Undo reset</button></div>';row.append(controls);
   const status=document.createElement('p');status.id='painting-collection-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;tools.append(status);
   root.querySelector('.pg-top nav a').href='#saved';
+  query=new URLSearchParams(location.search).get('q')||'';
+  root.querySelector('#painting-search').value=query;
   renderGallery();
 }
 function paintingMarkup(item){
@@ -45,12 +49,13 @@ function paintingMarkup(item){
 function renderGallery(){
   const saved=savedView(),index=gallery.views.findIndex(view=>view.id==='saved');if(index<0)gallery.views.splice(1,0,saved);else gallery.views[index]=saved;
   const navigation=root.querySelector('.pg-views');if(navigation)navigation.innerHTML=gallery.views.map(view=>`<button type="button" data-gallery-view="${esc(view.id)}" aria-pressed="${view.id===viewId}">${esc(view.label)}</button>`).join('');
-  const source=currentView(),view=filterPaintingGallery(source,query);visibleItems=[...new Map(view.groups.flatMap(group=>group.items).map(item=>[item.key,item])).values()];
+  const source=currentView(),view=filterPaintingGallery(source,query);
+  if(new URLSearchParams(location.search).has('q'))history.replaceState(null,'','?q='+encodeURIComponent(query)+'#'+source.id);visibleItems=[...new Map(view.groups.flatMap(group=>group.items).map(item=>[item.key,item])).values()];
   for(const button of root.querySelectorAll('[data-gallery-view]'))button.setAttribute('aria-pressed',String(button.dataset.galleryView===source.id));
   root.dataset.view=source.id;root.querySelector('#gallery-view-title').textContent=source.title;root.querySelector('#gallery-view-title').hidden=source.id==='all';root.querySelector('#gallery-view-intro').textContent=source.intro;
   root.querySelector('#gallery-result-count').textContent=view.workCount+' '+(view.workCount===1?'painting':'paintings')+(['planned','history','reserve'].includes(source.kind)?' · '+view.setCount+' '+(view.setCount===1?'set':'sets'):'')+(query?' found':'');
   root.querySelector('[data-clear-search]').hidden=!query;
-  root.querySelector('#painting-groups').innerHTML=view.groups.length?view.groups.map(group=>`<section class="pg-set ${['planned-comparison','answered-comparison','gallery-comparison'].includes(group.kind)?'pg-comparison-set':'pg-pool'}" aria-label="${esc(group.label||source.title)}">${group.label||group.title?`<header class="pg-set-heading"><p>${esc(group.label)}</p>${group.title?`<h3>${esc(group.title)}</h3>`:''}${group.description||group.curatorialQuestion||group.instruction?`<p class="pg-set-description">${esc(group.description||group.curatorialQuestion||group.instruction)}</p>`:''}</header>`:''}<div class="pg-paintings" data-painting-count="${group.items.length}">${group.items.map(paintingMarkup).join('')}</div></section>`).join(''):`<div class="pg-empty"><h3>${query?'No paintings match that search.':source.kind==='history'?'No completed comparison sets yet.':'No paintings are available in this group.'}</h3><p>${query?'Try an artist, title, movement or place.':source.kind==='history'?'Completed ordinary preference comparisons will appear here.':''}</p>${query?'<button type="button" data-clear-search>Clear search →</button>':''}</div>`;
+  root.querySelector('#painting-groups').innerHTML=view.groups.length?view.groups.map(group=>`<section class="pg-set ${['planned-comparison','answered-comparison','gallery-comparison'].includes(group.kind)?'pg-comparison-set':'pg-pool'}" aria-label="${esc(group.label||source.title)}">${group.label||group.title?`<header class="pg-set-heading"><p>${esc(group.label)}</p>${group.title?`<h3>${esc(group.title)}</h3>`:''}${group.description||group.curatorialQuestion||group.instruction?`<p class="pg-set-description">${esc(group.description||group.curatorialQuestion||group.instruction)}</p>`:''}</header>`:''}<div class="pg-paintings" data-painting-count="${group.items.length}">${group.items.map(paintingMarkup).join('')}</div></section>`).join(''):`<div class="pg-empty"><h3>${query?'No paintings match that search.':source.kind==='history'?'No completed comparison sets yet.':'No paintings are available in this group.'}</h3><p>${query?'Try an artist or a quality such as vivid colour or dramatic lighting.':source.kind==='history'?'Completed ordinary preference comparisons will appear here.':''}</p>${query?'<button type="button" data-clear-search>Clear search →</button>':''}</div>`;
   const empty=root.querySelector('.pg-empty');if(empty&&!query&&source.kind==='saved'){empty.querySelector('h3').textContent='No saved paintings yet.';empty.querySelector('p').textContent='Keep a painting as you browse, or add your quiz choices through Manage saved.';}
   updateCollectionTools();scheduleCorners();
 }
@@ -61,6 +66,8 @@ function showPainting(index){
   if(!visibleItems.length)return;selectedIndex=(index+visibleItems.length)%visibleItems.length;const item=visibleItems[selectedIndex],work=item.work;selectedKey=item.key;
   const img=dialog.querySelector('#painting-image');setArtworkImage(img,work);
   const context=renderArtworkContext(work,{esc}),details=dialog.querySelector('#painting-context');details.hidden=!context;details.querySelector('div').innerHTML=context;
+  dialog.querySelector('.art-qualities')?.remove();
+  details.insertAdjacentHTML('afterend',qualityMarkup(work,esc));
   dialog.querySelector('#painting-title').textContent=work.title;dialog.querySelector('#painting-artist').textContent=[work.artist,work.date].filter(Boolean).join(' · ');dialog.querySelector('#painting-institution').textContent=work.museum||work.institution||'';dialog.querySelector('#painting-source').href=work.sourceUrl;dialog.querySelector('#painting-credit').textContent=work.imageCredit||(work.provenance?.sourceRightsStatement?.startsWith('©')?work.provenance.sourceRightsStatement:'')||(['CC0','Public domain'].includes(work.rights)?work.rights:'');dialog.querySelector('#painting-position').textContent=(selectedIndex+1)+' / '+visibleItems.length;
   for(const button of dialog.querySelectorAll('[data-painting-step]'))button.disabled=visibleItems.length<2;
   for(const button of root.querySelectorAll('[data-gallery-art]'))button.classList.toggle('is-selected',button.dataset.galleryArt===selectedKey);
@@ -89,7 +96,7 @@ async function changeCollection(action,workId=null){
     }else if(action==='reset'){
       const reset=resetSavedPaintings(latest);next=reset.collection;undo=reset.previousSaved;message='Saved paintings reset. You can undo this.';
     }else if(action==='undo'&&previousSavedCollection){next=undoSavedPaintingReset(latest,previousSavedCollection);undo=null;message='Restored your earlier saves and kept your newer additions.';}else return;
-    localStorage.setItem(COLLECTION_STORAGE_KEY,JSON.stringify(next));collection=next;previousSavedCollection=undo;collectionError='';collectionMessage=message;
+    localStorage.setItem(COLLECTION_STORAGE_KEY,JSON.stringify(next));committed(COLLECTION_STORAGE_KEY);collection=next;previousSavedCollection=undo;collectionError='';collectionMessage=message;
   }catch(error){collectionError='Your collection could not be saved. Its stored data has been retained.';}
   finally{
     busy=false;refreshCollectionDisplay();
@@ -118,7 +125,12 @@ window.addEventListener('focus',()=>{storedCollection();void refreshQuizChoices(
 try{
   const artResponse=await fetch('./artworks.json');if(!artResponse.ok)throw Error('Collection unavailable');const works=await artResponse.json(),notes=journeyCurationNotes(works);
   baseWorks=works;storedCollection();const saved=await refreshQuizChoices();
-  gallery=buildPaintingGallery({works,notes,saved});if(location.hash.slice(1)==='saved'||gallery.views.some(view=>view.id===location.hash.slice(1)))viewId=location.hash.slice(1);shell();
+  gallery=buildPaintingGallery({works,notes,saved});
+  if(new URLSearchParams(location.search).has('q')){
+    const groups=gallery.views.filter(v=>v.kind==='catalogue').flatMap(v=>v.groups.map(g=>({...g,label:v.title})));
+    gallery.views.push({id:'qualities',label:'Both collections',title:'Across both collections',intro:'Search for a visual quality, artist or title.',kind:'catalogue',groups,workCount:gallery.coverage.catalogue,setCount:groups.length});
+  }
+  if(location.hash.slice(1)==='saved'||gallery.views.some(view=>view.id===location.hash.slice(1)))viewId=location.hash.slice(1);shell();
   // This records only that this gallery was opened, never which names were read.
   try{let previous=null;try{previous=JSON.parse(localStorage.getItem(GALLERY_CONTEXT_KEY));}catch{}const availableIds=gallery.views.find(view=>view.id==='all').groups.flatMap(group=>group.workIds);localStorage.setItem(GALLERY_CONTEXT_KEY,JSON.stringify(nextGalleryContext(previous,availableIds)));}catch{}
 }catch{root.innerHTML='<p class="pg-loading">The paintings could not load. <a href="./paintings.html">Try again →</a></p>';}

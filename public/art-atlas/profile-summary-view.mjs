@@ -1,4 +1,4 @@
-const colours={'imagined-world':'#786095','dramatic-light':'#9c6333','narrative-detail':'#477d7d','layered-space':'#55759a','human-relationships':'#a25e4d','visible-gesture':'#986a83','geometric-structure':'#667c62','visible-paint-marks':'#ad7442'};
+const colours={'imagined-world':'#786095','dramatic-light':'#9c6333','narrative-detail':'#477d7d','layered-space':'#55759a','human-relationships':'#a25e4d','visible-gesture':'#986a83','geometric-structure':'#667c62','visible-paint-marks':'#477d7d','expressive-distortion':'#786095','landscape':'#667c62','precise-rendering':'#477d7d','open-expanse':'#55759a','intimate-figures':'#986a83'};
 const palette=['#786095','#9c6333','#477d7d','#a25e4d','#55759a'];
 export const profileThreadColour=(thread,index=0)=>colours[thread.qualityKey]||palette[index%palette.length];
 

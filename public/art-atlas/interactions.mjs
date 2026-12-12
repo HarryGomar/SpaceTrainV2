@@ -31,7 +31,7 @@ export function createInteractions({ app, getRound, getDraft, ready, image, esc,
   }
   function focusMarkup() {
     const w = workById(selected);
-    return `<div class="focus-meta"><span class="focus-index-desktop">Artwork ${label(selected)} <span class="meta-divider">/ ${getRound().works.length}</span></span><span class="focus-index-mobile">Painting ${getRound().works.findIndex(work=>work.id===selected)+1} of ${getRound().works.length}</span><button class="text-button focus-zoom" data-action="zoom" data-work="${esc(selected)}" type="button" aria-label="View painting full screen"><span>Look closer</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button></div>${source(w, 'focus-art')}`;
+    return `<div class="focus-meta"><span class="focus-index-desktop">Artwork ${label(selected)} <span class="meta-divider">/ ${getRound().works.length}</span></span><span class="focus-index-mobile">Painting ${getRound().works.findIndex(work=>work.id===selected)+1} of ${getRound().works.length}</span><button class="text-button focus-zoom" data-action="zoom" data-work="${esc(selected)}" type="button" aria-label="View painting full screen"><span>Look closer</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="8.2" cy="8.2" r="5.7"/><path d="m12.5 12.5 5 5M5.7 8.2h5m-2.5-2.5v5" stroke-linecap="round"/></svg></button></div>${source(w, 'focus-art')}`;
   }
   function tray() {
     const r = getRound();

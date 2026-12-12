@@ -1,3 +1,6 @@
+import {personalReading,visualQualities} from './personal-reading.mjs';
+import {buildSignature} from './taste-signature.mjs';
+import {compareQualities} from './close-readings.mjs';
 import REVIEWS from './artwork-attribute-reviews.json' with {type:'json'};
 import {ARTWORK_ATTRIBUTE_DEFINITIONS} from './artwork-attribute-definitions.mjs';
 import {resolveArtworkAttributes} from './artwork-quality-review.mjs';
@@ -72,6 +75,39 @@ function summarize(spec,groups){
 
 const supportingArtists=(candidate,rows)=>unique(candidate.artistIds.map(id=>rows.get(id)?.artist).filter(Boolean)).length;
 
+// Compare one pair per original set. Fix a plausible rival explanation
+// before seeing scores, then match on the other known visual annotations.
+// This describes the same answers from another angle and adds no votes.
+const pairedFeatures=[
+  ['visible-paint-marks','precise-rendering'],['layered-space','landscape'],
+  ['open-expanse','narrative-detail'],['dramatic-light','theatrical-staging'],
+  ['intimate-figures','human-relationships'],['geometric-structure','pattern-rhythm'],
+  ['expressive-distortion','imagined-world'],['material-detail','visible-gesture']
+];
+export function matchedComparisons(driver,sets,rows){
+  const rival=pairedFeatures.find(pair=>pair.includes(driver))?.find(k=>k!==driver);
+  if(!rival)return null;
+  const pairs=[];
+  for(const {items,entry} of sets){
+    let best=null;
+    for(const a of items)for(const b of items){
+      const x=rows.get(a.work.id)?.values,y=rows.get(b.work.id)?.values;
+      if(x?.[driver]!==1||y?.[driver]!==0||![0,1].includes(x[rival])||x[rival]!==y[rival])continue;
+      const known=keys.filter(k=>k!==driver&&k!==rival&&[0,1].includes(x[k])&&[0,1].includes(y[k]));
+      if(known.length<6)continue;
+      const similarity=known.reduce((n,k)=>n+(x[k]===y[k]?1:-1),0);
+      const key=a.work.id+'|'+b.work.id;
+      if(!best||similarity>best.similarity||similarity===best.similarity&&key<best.key)best={a,b,key,similarity};
+    }
+    if(!best)continue;
+    const {a,b}=best;
+    pairs.push({roundId:entry.round.id,workIds:[a.work.id,b.work.id],values:[a.value,b.value],
+      detail:short(a.work)+' · '+a.value+' / '+short(b.work)+' · '+b.value,label:'Matched for '+title(rival),observation:rows.get(a.work.id).review?.attributes?.[driver]?.reason});
+  }
+  if(pairs.length<3||new Set(pairs.flatMap(p=>p.workIds.map(id=>rows.get(id).artist)).filter(Boolean)).size<3)return null;
+  return {rival,pairs};
+}
+
 /** One fresh artwork contributes once. Selected checks never become discovery. */
 export function buildTasteInquiry(options={}){
   const state=options.state||sourceState(options),{sets,rows}=state;
@@ -124,7 +160,13 @@ export function buildTasteInquiry(options={}){
     }
   }
   candidates.sort((a,b)=>Number(b.summaryEligible)-Number(a.summaryEligible)||Number(a.status==='mixed')-Number(b.status==='mixed')||b.supportingSets-a.supportingSets||b.weight-a.weight||a.id.localeCompare(b.id));
-  return {protocol:TASTE_INQUIRY_PROTOCOL,candidates,checks,discoverySets:sets.length,discoveryWorkIds:unique(sets.flatMap(s=>s.items.map(i=>i.work.id))),limits:['These reporting gates and comparison costs are editorial starting rules, not probabilities.','Discovery associations and selected prospective checks have separate denominators.']};
+  const challenged=new Set(candidates.filter(c=>(c.status==='mixed'&&!c.context)||c.contextContrast).map(c=>c.driver));
+  if(options.includeSignature)for(const c of candidates){
+    if(!c.context&&c.recurring)c.matched=matchedComparisons(c.driver,sets,rows);
+  }
+  const contrasts=compareQualities(sets,rows).filter(reading=>!reading.features.some(key=>challenged.has(key)));
+  return {protocol:TASTE_INQUIRY_PROTOCOL,candidates,checks,contrasts,...(options.includeSignature?{signature:buildSignature({sets,rows,candidates,checks:state.checks}),
+    qualities:visualQualities(candidates,challenged),reading:personalReading({sets,rows,candidates,maps:options.responseMaps,history:state.history,challenged})}:{}),discoverySets:sets.length,discoveryWorkIds:unique(sets.flatMap(s=>s.items.map(i=>i.work.id))),limits:['These reporting gates and comparison costs are editorial starting rules, not probabilities.','Discovery associations and selected prospective checks have separate denominators.']};
 }
 
 export function qualifyAppealPatterns(patterns,inquiry){
@@ -216,7 +258,13 @@ export function selectTasteInquiry({id,works=[],rounds=[],answers={},candidateId
   const allowed=new Set(candidateIds||works.map(w=>w.id)),avoid=new Set(avoidIds),rated=new Set(state.sources.entries.filter(e=>isContinuousPreferenceRound(e.round)).flatMap(e=>e.round.works.map(w=>w.id)));
   const seenPairs=new Set(rounds.filter(r=>isContinuousPreferenceRound(r)).flatMap(r=>r.works.flatMap((w,i)=>r.works.slice(i+1).map(v=>pairKey(w.id,v.id)))));
   const used=new Set(rounds.flatMap(r=>r.evidence?.tasteInquiry?[r.evidence.tasteInquiry.focus]:[]));
-  const hypotheses=model.candidates.filter(c=>c.supportingSets>=2&&c.supportingSets>c.opposingSets).slice(0,10);
+  // Prioritise questions the profile can actually distinguish. A long run
+  // of similar works should not crowd out an untested rival indefinitely.
+  const focusKeys=new Set(model.contrasts[0]?.features||[]);
+  const priority=c=>Math.min(c.supportingSets,6)+Number(c.recurring)*3+
+    Number(focusKeys.has(c.driver))*2-Number(c.summaryEligible)*3-Number(c.status==='mixed')*4;
+  const hypotheses=model.candidates.filter(c=>c.supportingSets>=2&&c.supportingSets>c.opposingSets)
+    .sort((a,b)=>priority(b)-priority(a)).slice(0,10);
   const pool=[...state.rows.values()].filter(r=>r.review&&r.artist&&allowed.has(r.work.id)&&!avoid.has(r.work.id)&&isStudyEligibleArtwork(r.work));
   const shortlist=pool.sort((a,b)=>Number(rated.has(a.work.id))-Number(rated.has(b.work.id))||a.work.id.localeCompare(b.work.id)).slice(0,160);
   const trainingArtists=new Set(state.sets.flatMap(s=>s.items.map(i=>artist(i.work)).filter(Boolean)));
@@ -242,7 +290,8 @@ export function selectTasteInquiry({id,works=[],rounds=[],answers={},candidateId
       const sameSubject=knownSubjects&&left.values.landscape===right.values.landscape;
       const newArtists=!trainingArtists.has(left.artist)&&!trainingArtists.has(right.artist);
       const cost=2+Number(!sameSubject)+controls.differences.length*.2;
-      const utility=(rivals[0].supportingSets+rivals[1].supportingSets+Number(newArtists)*3+Number(sameSubject)*2+Number(predictions[0]*predictions[1]===-1)*2)/cost;
+      const direct=rivals.every(r=>focusKeys.has(r.driver)) && rivals[0].driver!==rivals[1].driver;
+      const utility=(priority(rivals[0])+priority(rivals[1])+Number(direct)*4+Number(newArtists)*3+Number(sameSubject)*2+Number(predictions[0]*predictions[1]===-1)*3)/cost;
       if(!best||utility>best.utility)best={rivals,focus,left,right,predictions,controls,newArtists,utility,cost,sameSubject};
     }
   }
@@ -331,29 +380,54 @@ export function inquiryObservations(inquiry,works){
   // Keep a genuinely weakened explanation available alongside the stronger ones.
   const weakened=inquiry.candidates.find(c=>c.status==='mixed'&&!selected.includes(c));
   if(weakened)selected.push(weakened);
+  const shown=new Set();
   return selected.map(c=>{
     if(c.contextContrast)return describeContextContrast(c,byId);
-    const example=c.support[0]?.example;if(!example)return null;
+    const reuse=g=>g.example.workIds.filter(id=>shown.has(id)).length;
+    const ordered=[...c.support].sort((a,b)=>reuse(a)-reuse(b)||Math.abs(b.gap)-Math.abs(a.gap));
+    const example=ordered[0]?.example;if(!example)return null;
+    example.workIds.forEach(id=>shown.add(id));
     const preferred=example.values[0]>example.values[1]?0:1,foil=1-preferred;
     const evidence=group=>groupEvidence(group,byId);
     const transfer=c.confirmations.findLast(check=>check.newArtistTransfer),confirmation=transfer||c.confirmations.at(-1),forecast=c.forecastChecks.findLast(check=>check.supporting);
-    const latest=c.reversals.at(-1)||confirmation,names=example.workIds.map(id=>short(byId.get(id)));
+    const names=example.workIds.map(id=>short(byId.get(id)));
     const repeat=c.repeatReversals.at(-1),forecastReversal=c.forecastReversals.at(-1);
-    const account=c.summaryEligible?`The direction recurred in ${c.supportingSets} comparison groups across ${c.artistCount} artists and held up on a later comparison predicted in advance.`:c.status==='mixed'?`Your earlier choices repeatedly favoured ${c.title.toLowerCase()}, but a later ${repeat?'return to the same works':'comparison'} went the other way.`:c.recurring?`Across ${c.supportingSets} comparison groups, your higher ratings repeatedly favoured ${c.title.toLowerCase()}. How far this transfers remains open.`:'This is a clear difference between these paintings, rather than a conclusion about every painting you will like.';
-    const text=`${names[preferred]} appealed more than ${names[foil]} (${example.values[preferred]} and ${example.values[foil]}). ${account} `+(latest?`${latest.workIds.map(id=>short(byId.get(id))).join(' and ')} ${c.reversals.length?'favoured a different prediction':latest.newArtistTransfer?'provided a prospective transfer check':'provided a local check'} (${latest.values.join(' and ')}). `:'')+(repeat?`${repeat.example.workIds.map(id=>short(byId.get(id))).join(' and ')} received ${repeat.example.values.join(' and ')} on the delayed return. `:'')+c.boundary+(c.context&&c.outsideContext.opposing?` Outside this context, ${c.outsideContext.opposing} discovery ${c.outsideContext.opposing===1?'set went':'sets went'} the other way.`:'');
-    const counterId=c.counter[0]?.example.workIds[c.direction>0?0:1]||c.reversals.at(-1)?.workIds[0],displayWorkIds=unique([example.workIds[preferred],example.workIds[foil],counterId].filter(Boolean));
+    const quality=c.driver==='visible-paint-marks'?'visible marks':title(c.driver);
+    const direction=c.direction>0?'higher':'lower';
+    const scope=c.context?` ${c.contextValue?'with':'without'} ${title(c.context)}`:'';
+    const lead=`You rated ${names[preferred]} ${Math.abs(example.values[preferred]-example.values[foil])} points above ${names[foil]}.`;
+    const trend=`Paintings with ${quality} scored ${direction} on average in ${c.supportingSets} of ${c.independentSets} sets${scope}.`;
+    const reversal=repeat?.example||forecastReversal||c.reversals.at(-1);
+    let text;
+    if(reversal){
+      const winner=reversal.values[0]>reversal.values[1]?0:1;
+      const work=i=>short(byId.get(reversal.workIds[i]));
+      text=`${c.recurring?trend:lead} ${repeat?'A return to the same works':'A later prediction'} went the other way. You preferred ${work(winner)} to ${work(1-winner)} by ${Math.abs(reversal.values[0]-reversal.values[1])} points.`;
+    }else if(c.recurring){
+      text=`${lead} ${trend}`;
+      if(c.summaryEligible)text+=confirmation?.newArtistTransfer?' The pattern held when you saw a new artist.':' The same pattern predicted a later choice.';
+    }else text=lead+' A single comparison leaves the reason open.';
+    const matched=c.matched&&!reversal?{
+      ...c.matched,
+      wins:c.matched.pairs.filter(p=>sign(p.values[0]-p.values[1])===c.direction).length,
+      direction,quality,rivalLabel:title(c.matched.rival)
+    }:null;
+    const counterId=c.counter[0]?.example.workIds[c.direction>0?1:0]||c.reversals.at(-1)?.workIds[0],displayWorkIds=unique([example.workIds[preferred],example.workIds[foil],counterId].filter(Boolean));
     const checkEvidenceFor=(check,label)=>({roundId:check.roundId,label,sourceRole:'probe',workIds:check.workIds,detail:'Before your answer, '+check.predictions.map(p=>p.title+' predicted '+(p.prediction===0?'close appeal':short(byId.get(check.workIds[p.prediction>0?0:1])))).join('; ')+'. Your appeal ratings: '+check.workIds.map((id,i)=>`${short(byId.get(id))}: ${check.values[i]}`).join('; ')+'.'});
     const checkEvidence=confirmation?[checkEvidenceFor(confirmation,confirmation.newArtistTransfer?'Frozen new-artist transfer check':'Frozen local check')]:[];
     if(forecast)checkEvidence.push({roundId:forecast.roundId,label:'Direction predicted before a later discovery set',sourceRole:forecast.sourceRole,workIds:forecast.workIds,detail:'The direction was recorded before your answer. '+forecast.workIds.map((id,i)=>`${short(byId.get(id))}: ${forecast.values[i]}`).join('; ')+'. This discovery group is counted once, not as an extra independent confirmation.'});
     const forecastCounterEvidence=forecastReversal?[{roundId:forecastReversal.roundId,label:'A later forecast went the other way',sourceRole:forecastReversal.sourceRole,workIds:forecastReversal.workIds,detail:'The direction was recorded before your answer. '+forecastReversal.workIds.map((id,i)=>`${short(byId.get(id))}: ${forecastReversal.values[i]}`).join('; ')+'. This discovery group is counted once.'}]:[];
     const repeatEvidence=repeat?[{...evidence(repeat),label:'Delayed repeat went the other way',sourceRole:'repeat',detail:'Later appeal: '+repeat.example.workIds.map((id,i)=>`${short(byId.get(id))}: ${repeat.example.values[i]}`).join('; ')+'. This is a related return to '+repeat.sourceRoundId+', not another discovery set.'}]:[];
-    const positiveHeadlines={'layered-space':'You tend to favour scenes with depth','open-expanse':'You often favour room and open space','visible-paint-marks':'Visible brushwork recurs in what you like','geometric-structure':'Clear structure recurs in your higher ratings','material-detail':'Finely described surfaces recur in what you like','dramatic-light':'Selective light often leads your comparisons','narrative-detail':'Story-rich scenes recur in your higher ratings',landscape:'Natural settings often lead your comparisons'};
+    const positiveHeadlines={'layered-space':'You tend to favour scenes with depth','open-expanse':'You often favour room and open space','visible-paint-marks':'Visible strokes and lines draw you in','geometric-structure':'Clear structure recurs in your higher ratings','material-detail':'Fine surface detail often leads your comparisons','dramatic-light':'Selective light often leads your comparisons','narrative-detail':'Story-rich scenes recur in your higher ratings',landscape:'Natural settings often lead your comparisons'};
     const scoped=c.context?`${c.contextValue?'with':'without'} ${title(c.context)}`:'';
     const tested=c.direction>0?(positiveHeadlines[c.driver]||`Your higher ratings often favour ${title(c.driver)}`):`You tend to rate ${title(c.driver)} lower`;
     const scopePrefix=c.context?`In works ${scoped}, `:'';
     const testedHeadline=scopePrefix?scopePrefix+tested[0].toLowerCase()+tested.slice(1):tested;
-    const headline=c.recurring?c.status==='mixed'?`${c.title} recurs, with an important exception`:c.summaryEligible?testedHeadline:`Your higher ratings repeatedly favour ${c.title.toLowerCase()}`:`You preferred ${names[preferred]} to ${names[foil]}`;
-    return {id:'inquiry-'+c.id,module:'conditional-appeal',qualityKey:c.driver,title:c.title,headline,text,status:c.status==='mixed'?'mixed':c.recurring?'supported':'provisional',recurring:c.recurring,summaryEligible:c.summaryEligible,supportingSetCount:c.supportingSets,supportingArtistCount:c.artistCount,profileAnchorId:'profile-category-appeal',claimScope:c.summaryEligible?'recurring-and-prospectively-checked':c.recurring?'observed-recurrence':'named-comparison',priority:c.summaryEligible?18:c.recurring?15:c.status==='mixed'?12:11,channel:'personal-appeal',displayWorkIds,displayRoles:Object.fromEntries(displayWorkIds.map(id=>[id,id===counterId?'counterexample':id===example.workIds[foil]?'comparison':'support'])),support:[...c.support.slice(0,2).map(evidence),...checkEvidence],counter:[...c.counter.slice(0,1).map(evidence),...c.reversals.slice(-1).map(t=>checkEvidenceFor(t,'Prospective counterexample')),...forecastCounterEvidence,...repeatEvidence],sourceRoundIds:unique([...c.support,...c.counter,...c.repeatReversals].map(g=>g.roundId).concat(c.prospectiveChecks.map(t=>t.roundId),c.forecastChecks.map(t=>t.roundId))),competingExplanations:c.rivals.map(r=>r.title),alternatives:c.unresolved,boundary:c.boundary,nextQuestion:c.context?'Would this distinction hold outside this subject?':'Would the same distinction hold within one artist?'};
+    const headline=c.recurring?c.status==='mixed'?`${c.title} recurs, with an important exception`:c.summaryEligible?testedHeadline:`Higher scores for ${c.title.toLowerCase()}`:`You preferred ${names[preferred]} to ${names[foil]}`;
+    const takeaway=c.recurring&&c.status!=='mixed'&&!c.context&&c.direction>0&&c.driver==='visible-paint-marks'
+      ?'You usually preferred paintings where you could see the individual strokes.'
+      :headline+'.';
+    return {id:'inquiry-'+c.id,module:'conditional-appeal',qualityKey:c.driver,title:c.title,headline,takeaway,text,matched,status:c.status==='mixed'?'mixed':c.recurring?'supported':'provisional',recurring:c.recurring,summaryEligible:c.summaryEligible,supportingSetCount:c.supportingSets,supportingArtistCount:c.artistCount,profileAnchorId:'profile-category-appeal',claimScope:c.summaryEligible?'recurring-and-prospectively-checked':c.recurring?'observed-recurrence':'named-comparison',priority:c.summaryEligible?18:c.recurring?15:c.status==='mixed'?12:11,channel:'personal-appeal',displayWorkIds,displayNotes:Object.fromEntries(example.workIds.map((id,i)=>[id,{description:`Appeal · ${example.values[i]} / 100`,basis:''}])),displayRoles:Object.fromEntries(displayWorkIds.map(id=>[id,id===counterId?'counterexample':id===example.workIds[foil]?'comparison':'support'])),support:[...ordered.map(evidence),...checkEvidence],counter:[...c.counter.map(evidence),...c.reversals.slice(-1).map(t=>checkEvidenceFor(t,'Prospective counterexample')),...forecastCounterEvidence,...repeatEvidence],sourceRoundIds:unique([...c.support,...c.counter,...c.repeatReversals].map(g=>g.roundId).concat(c.prospectiveChecks.map(t=>t.roundId),c.forecastChecks.map(t=>t.roundId))),competingExplanations:c.rivals.map(r=>r.title),alternatives:c.unresolved,boundary:c.boundary,nextQuestion:c.context?'Would this distinction hold outside this subject?':'Would the same distinction hold within one artist?'};
   }).filter(Boolean);
 }
 

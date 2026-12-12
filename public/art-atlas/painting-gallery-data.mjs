@@ -1,4 +1,5 @@
 import {validAnswer} from './engine.mjs';
+import {paintingQualities} from './painting-qualities.mjs';
 import {artworkContextSearchText} from './artwork-context.mjs';
 import {routeCollection} from './collection-routing.mjs';
 import {groupReservedPaintings} from './painting-gallery-sets.mjs';
@@ -15,7 +16,7 @@ function catalogue(works){
   return list.filter(work=>plain(work)&&counts.get(work.id)===1&&text(work.title)&&text(work.image)&&work.image.startsWith('assets/')&&!work.image.includes('..')&&safeUrl(work.sourceUrl)).map(work=>structuredClone(work));
 }
 export function paintingSearchText(work,{includeCurrentContext=true}={}){
-  return normalise([work.title,work.shortTitle,work.artist,work.date,work.movement,work.country,work.origin,work.museum,work.institution,work.medium,includeCurrentContext?artworkContextSearchText(work):''].filter(value=>typeof value==='string').join(' '));
+  return normalise([work.title,work.shortTitle,work.artist,work.date,work.movement,work.country,work.origin,work.museum,work.institution,work.medium,includeCurrentContext?artworkContextSearchText(work):'',includeCurrentContext?paintingQualities(work)?.terms.join(' '):''].filter(value=>typeof value==='string').join(' '));
 }
 const item=(work,namespace)=>({key:namespace+':'+work.id,workId:work.id,source:namespace,work:structuredClone(work),searchText:paintingSearchText(work,{includeCurrentContext:namespace==='current'})});
 const group=(definition,works,namespace)=>({...definition,workIds:works.map(work=>work.id),items:works.map(work=>item(work,namespace))});

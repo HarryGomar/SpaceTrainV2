@@ -39,16 +39,20 @@ export function readingTitleMarkup(item,esc){
   return esc(text);
 }
 const tone=round=>round?.evidence?.family==='looking-appraisal'?'neutral':round?.kind==='grid'?(['meaning','reading','achievement'].includes(round.axis)?'meaning':round.axis==='connection'?'connection':'response'):round?.criterion==='interest'?'curiosity':'preference';
-export function renderProfileEvidence({item,works,rounds,answers,image,esc}){
+export function renderProfileEvidence({item,works,rounds,answers,image,esc,bodyOnly=false}){
   const byId=new Map(works.map(work=>[work.id,work]));
   const support=Array.isArray(item.support)?item.support:[],counter=Array.isArray(item.counter)?item.counter:[];
+  const topic=['quiz-category','quiz-insight'].includes(item.module);
   function row(entry,role){
     const round=rounds.find(round=>round.id===entry.roundId||entry.roundId==='scenario:'+answers[round.id]?.record?.id),answer=answers[entry.roundId],artIds=unique((entry.workIds||[]).filter(id=>byId.has(id))),sourceLabel=(round?'Round '+(rounds.indexOf(round)+1)+' · ':'')+(entry.label||entry.roundId)+(entry.sourceRole?' · '+entry.sourceRole:'');
     let recorded=false;try{recorded=round&&answer&&!/frozen/i.test(entry.label||'')&&!['captured earlier response','frozen training response'].includes(entry.sourceRole)&&['spectrum','grid'].includes(round.kind)&&validAnswer(round,answer);}catch{}
     const detail=artIds.reduce((text,id)=>{const escaped=id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return text.replace(new RegExp('(^|[^\\p{L}\\p{N}_-])'+escaped+'(?![\\p{L}\\p{N}_-])','gu'),(_,prefix)=>prefix+short(byId.get(id)));},entry.detail||'');
-    const roleLabel=role==='arrangement'?'In your arrangement':role==='arrangement-counter'?'A grouping exception':['patterns','visual-axis','taste-patterns'].includes(item.module)?(role==='exception'?'Against this pattern':'Supports this pattern'):item.module==='exceptions'?(role==='exception'?'The broader pattern':'The exception'):role==='exception'?'A different result':'Source comparison';
+    const roleLabel=role==='comparison'?'Matched pair':role==='arrangement'?'In your arrangement':role==='arrangement-counter'?'A grouping exception':['patterns','visual-axis','taste-patterns'].includes(item.module)?(role==='exception'?'Against this pattern':'Supports this pattern'):item.module==='exceptions'?(role==='exception'?'The broader pattern':'The exception'):role==='exception'?'A different result':'Source comparison';
     const note=round&&(item.module==='symbolism'&&isSymbolismRound(round)&&validSymbolismAnswer(round,answer)||item.module==='context-note'&&validContextChangeAnswer(round,answer))?round.contextNote:null;
-    return `<div class="tp-evidence-row" data-evidence-role="${role}"><p class="profile-evidence-role">${roleLabel}</p><span>${esc(sourceLabel)}</span>${recorded?'':`<p>${esc(detail)}</p>`}<div class="tp-evidence-artworks">${artIds.map(id=>{
+    const heading=topic&&recorded
+      ?`<span title="${esc(sourceLabel)}">Round ${rounds.indexOf(round)+1}</span>`
+      :`<p class="profile-evidence-role">${roleLabel}</p><span>${esc(sourceLabel)}</span>`;
+    return `<div class="tp-evidence-row" data-evidence-role="${role}">${heading}${recorded?'':`<p>${esc(detail)}</p>`}<div class="tp-evidence-artworks">${artIds.map(id=>{
       const work=byId.get(id);let values=[];
       if(recorded&&round.kind==='spectrum'&&Number.isFinite(answer.positions?.[id])){
         if(isComparisonPreferenceRound(round)&&!isContinuousPreferenceRound(round)){
@@ -62,9 +66,50 @@ export function renderProfileEvidence({item,works,rounds,answers,image,esc}){
   const arrangementMarkup=(item.arrangementConnections||[]).map(connection=>`<div class="tp-evidence-group"><h4>A separate arrangement</h4><p>${esc(connection.text)}</p>${connection.support.map(entry=>row(entry,'arrangement')).join('')}${connection.counter.map(entry=>row(entry,'arrangement-counter')).join('')}<p class="tp-limit">This grouping provides another context for the visual connection. It is not another liking response or an independent confirmation of the preference pattern.</p></div>`).join('');
   const ledger=Array.isArray(item.responseLedger)?item.responseLedger.filter(entry=>byId.has(entry.workId)&&Number.isFinite(entry.value)):[],assessments=Array.isArray(item.setAssessments)?item.setAssessments:[];
   const ledgerMarkup=ledger.length?`<details class="taste-axis-ledger"><summary>All responses for this axis</summary><p>Each response is kept, including groups whose paintings had the same description.</p><div class="taste-axis-ledger-table"><table><thead><tr><th>Painting</th><th>Your response</th><th>Artwork annotation</th><th>Comparison</th></tr></thead><tbody>${ledger.map(entry=>{const assessment=assessments.find(group=>group.roundId===entry.roundId&&(!entry.feature||group.feature===entry.feature)),work=byId.get(entry.workId),annotation=entry.descriptorKnown?entry.descriptor<=.35?'Lower end':entry.descriptor>=.65?'Higher end':'Middle':'Unknown',source=rounds.find(round=>round.id===entry.roundId),answer=answers[entry.roundId],order=answer?.positions?.[entry.workId]===entry.value?ordinalOrder(source,answer,entry.workId):null;return `<tr><td><button type="button" class="text-button" data-action="deep-art" data-work="${esc(work.id)}">${esc(short(work))}</button></td><td>${order?'Order · '+esc(order):`${entry.value}<small> / 100</small>`}</td><td>${esc(entry.feature?entry.feature+' · ':'')}${annotation}</td><td>${esc(assessment&&!assessment.hasDescriptorContrast?'Not enough contrast on this axis':entry.sourceRole||'Comparison')}</td></tr>`;}).join('')}</tbody></table></div></details>`:'';
+  const matched=item.matched?.pairs?.length?`<div class="tp-evidence-group"><h4>Matched for ${esc(item.matched.rivalLabel)}</h4><p class="tp-limit">Both works have this quality or both lack it. These are pairs from your existing sets. They do not add extra votes.</p>${item.matched.pairs.map(pair=>{
+    const work=byId.get(pair.workIds[0]);
+    const note=work&&pair.observation?`<p class="tp-matched-note"><strong>${esc(short(work))}</strong> · ${esc(pair.observation)}</p>`:'';
+    return note+row(pair,'comparison');
+  }).join('')}</div>`:'';
+  const story=item.module==='personal-reading';
+  const clues=story?`<div class="tp-story-opening">
+    <p>${esc(item.detail||item.plainText)}</p>
+    <div class="tp-story-pair">${item.workIds.map(id=>{
+      const work=byId.get(id);
+      return `<figure><button class="tp-art" type="button" data-action="deep-art" data-work="${esc(id)}" aria-label="View ${esc(short(work))}">${image(work)}</button>
+      <figcaption>${esc(short(work))}</figcaption></figure>`;
+    }).join('')}</div></div>`:'';
+  const scoreNotes=story?`<div class="tp-story-numbers">
+    <table><thead><tr><th>Painting</th><th>Appeal</th>${item.scores[0].length===2?'<th>Admiration</th>':''}</tr></thead>
+      <tbody>${item.workIds.map((id,i)=>`<tr><th scope="row">${esc(short(byId.get(id)))}</th>${item.scores[i].map(n=>`<td>${n}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <p>${esc(item.pattern)}</p>
+    ${item.qualities?.length>1?`<p>You also preferred ${esc(item.qualities[1].title.toLowerCase())} in ${item.qualities[1].supportingSetCount} of ${item.qualities[1].total} sets.</p>`:''}
+    <details class="tp-looking"><summary>Look closer</summary>
+      ${item.notes.map(n=>`<p><strong>${esc(short(byId.get(n.workId)))}</strong> · ${esc(n.text)}</p>`).join('')}
+      <p>${esc(item.question)}</p></details>
+  </div>`:'';
+  const check=story&&item.subjectCheck;
+  const subjectProof=check?`<details class="tp-profile-notes tp-subject-proof">
+    <summary>Does the subject matter?</summary>
+    <p>${esc(check.pattern)}</p>
+    <p>These comparisons leave out every painting you rated for technique.</p>
+    ${renderProfileEvidence({item:{...check,module:'quiz-category'},works,rounds,answers,image,esc,bodyOnly:true})}
+  </details>`:'';
   const explanation=['visual-axis','taste-patterns'].includes(item.module)&&item.text?`<p class="taste-evidence-explanation">${esc(item.text)}</p>`:'';
   const methods=(item.alternatives||item.limits||[]).map(text=>`<p class="tp-limit">${esc(text)}</p>`).join('')+(Array.isArray(item.sourceUrls)?item.sourceUrls.filter(url=>/^https?:\/\//.test(url)).map(url=>`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Source ↗</a></p>`).join(''):'');
-  return `<details class="tp-evidence"${item.module==='patterns'?' data-evidence-title="Choices for and against this pattern"':item.module==='visual-axis'?` data-evidence-title="${esc(item.title||'Your choices')}"`:''}><summary aria-haspopup="dialog">View ${counter.length?'choices & exceptions':'the choices'} <span aria-hidden="true">↗</span></summary><div class="tp-evidence-body">${explanation}${[['Supporting choices',support,'support'],['Exceptions',counter,'exception']].filter(([,entries])=>entries.length).map(([label,entries,role])=>`<div class="tp-evidence-group"><h4>${label}</h4>${entries.map(entry=>row(entry,role)).join('')}</div>`).join('')}${arrangementMarkup}${ledgerMarkup}${['visual-axis','taste-patterns'].includes(item.module)&&methods?`<details class="taste-evidence-method"><summary>Method & sources</summary>${methods}</details>`:methods}</div></details>`;
+  const rows=[[item.status&&item.status!=='clear'?'Comparisons':'Supporting choices',support,'support'],[story?'Close or different results':'Exceptions',counter,'exception']]
+    .filter(([,entries])=>entries.length).map(([label,entries,role])=>{
+      const examples=entries.map(entry=>row(entry,role));
+      if(!topic)return `<div class="tp-evidence-group"><h4>${label}</h4>${examples.join('')}</div>`;
+      const first=role==='support'?examples.splice(0,item.module==='quiz-insight'?examples.length:1).join(''):'';
+      const more=role==='support'?'Other comparisons':'Exceptions';
+      return `<div class="tp-evidence-group">${first}${examples.length?`<details class="tp-profile-notes"><summary>${more} (${examples.length})</summary>${examples.join('')}</details>`:''}</div>`;
+    }).join('');
+  const comparisons=topic&&matched?`${rows}<details class="tp-profile-notes"><summary>Matched pairs</summary>${matched}</details>`:matched+rows;
+  const content=story?`${clues}<details class="tp-story-sets tp-story-proof"><summary>Scores and comparisons</summary>${scoreNotes}${rows}${methods}</details>${subjectProof}`:
+    `${explanation}${comparisons}${arrangementMarkup}${ledgerMarkup}${['visual-axis','taste-patterns'].includes(item.module)&&methods?`<details class="taste-evidence-method"><summary>Method & sources</summary>${methods}</details>`:methods}`;
+  if(bodyOnly)return content;
+  return `<details class="tp-evidence"${item.module==='patterns'?' data-evidence-title="Choices for and against this pattern"':(story||item.module==='visual-axis')?` data-evidence-title="${esc(item.title||'Your choices')}"`:''}><summary aria-haspopup="dialog">${story?'What gave it away':counter.length?'View choices & exceptions':'View the choices'} <span aria-hidden="true">↗</span></summary><div class="tp-evidence-body">${content}</div></details>`;
 }
 
 /** Group pictures by the user's placements, with direct response maps kept separate. */

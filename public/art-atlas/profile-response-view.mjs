@@ -1,5 +1,5 @@
-const labels={achievement:'Taste & craft',reading:'Scene & interpretation',returnResponse:'Feeling & return'};
-const tones={achievement:['preference','meaning'],reading:['curiosity','meaning'],returnResponse:['response','preference']};
+const labels={attention:'Appeal & attention',connection:'Understanding & connection',achievement:'Taste & craft',reading:'Scene & interpretation',returnResponse:'Feeling & return'};
+const tones={attention:['preference','curiosity'],connection:['meaning','response'],achievement:['preference','meaning'],reading:['curiosity','meaning'],returnResponse:['response','preference']};
 
 export function renderProfileResponseMaps({maps=[],works=[],image,esc,evidence=()=>''}){
   const byId=new Map(works.map(work=>[work.id,work]));

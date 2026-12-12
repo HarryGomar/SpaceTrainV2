@@ -1,5 +1,13 @@
 const unique=values=>[...new Set(values)];
-const tones={'human-presence':'#a05c43','representation-abstraction':'#576f91',colour:'#a08440','detail-composition':'#827097','action-stillness':'#9b687c','setting-atmosphere':'#687b8a'};
+const tones={'human-presence':'#895d73','representation-abstraction':'#55759a',colour:'#76618d','detail-composition':'#4d7777','action-stillness':'#8e655b','setting-atmosphere':'#577355'};
+const axisCopy={
+  'human-presence':['You often prefer paintings where people play a smaller part.','You often prefer a scene with people at its centre.','You liked paintings both with and without a strong human presence.'],
+  'representation-abstraction':['You lean towards subjects you can recognise.','You tend to prefer shapes that leave the subject open.','You chose both recognisable scenes and abstract paintings.'],
+  colour:['You lean towards quieter colours.','A strong colour often tips the choice for you.','Both vivid and muted colours caught your eye.'],
+  'detail-composition':['You lean towards quieter, simpler compositions.','You often like busy paintings with small details to discover.','You found things to like in spare and busy compositions.'],
+  'action-stillness':['You lean towards scenes where time seems to stand still.','You tend to like a scene caught in motion.','You chose moments of action as well as stillness.'],
+  'setting-atmosphere':['You tend to prefer a subject with less going on around it.','You often like the setting to play a bigger part.','The setting mattered more in some choices than others.']
+};
 const short=work=>work.shortTitle||work.title;
 const negativeQualityTitles={'pattern-rhythm':'Less repetition','dramatic-light':'Less dramatic lighting','visible-paint-marks':'Less visible brushwork','geometric-structure':'Less geometric structure','precise-rendering':'Less precise rendering','material-detail':'Less material detail','theatrical-staging':'Less theatrical staging','imagined-world':'Less fantastical imagery'};
 const qualityHeading=item=>item.direction===-1?(negativeQualityTitles[item.qualityKey]||'Beyond '+item.title.toLowerCase()):item.title;
@@ -17,7 +25,14 @@ const axisCount=axis=>count(axis.negativeSetCount)+count(axis.positiveSetCount)+
 function comparisonTally(part,esc){
   const low=count(part.negativeSetCount),high=count(part.positiveSetCount),split=count(part.mixedSetCount),total=low+high+split;
   if(!total)return '<p class="taste-axis-no-contrast">No contrasting groups yet</p>';
-  const direction=part.direction||0,left=part.leftLabel||'Lower end',right=part.rightLabel||'Higher end';
+  const direction=part.direction||0;
+  const labels={
+    'human-presence':['less focus on people','more focus on people'],
+    'representation-abstraction':['recognisable subjects','more abstract forms'],
+    'action-stillness':['stillness','action'],
+    'setting-atmosphere':['less focus on the setting','more focus on the setting']
+  };
+  const [left,right]=labels[part.key]||[part.leftLabel||'Lower end',part.rightLabel||'Higher end'];
   const segment=(side,number)=>Array.from({length:number},()=>`<i data-side="${side}"></i>`).join('');
   const summary=direction?`<strong>${direction<0?low:high} of ${total}</strong> groups favoured <em>${esc(direction<0?left:right)}</em>.`:`<strong>${total} painting ${total===1?'group':'groups'}</strong> compared. ${low&&high?'Choices went both ways.':'No consistent direction yet.'}`;
   return `<div class="taste-axis-balance" data-direction="${direction<0?'low':direction>0?'high':'balanced'}"><p class="taste-axis-balance-summary">${summary}</p><div class="taste-axis-endpoints"><span><b>${low}</b> ${esc(left)}</span><span><b>${high}</b> ${esc(right)}</span></div><div class="taste-axis-segments" style="--comparison-count:${total}" role="img" aria-label="${low} groups favoured ${esc(left)}; ${high} favoured ${esc(right)}; ${split} mixed or close">${segment('low',low)}${segment('split',split)}${segment('high',high)}</div>${split?`<p class="taste-axis-split"><span aria-hidden="true"></span>${split} ${split===1?'group was':'groups were'} mixed or close</p>`:''}</div>`;
@@ -34,16 +49,33 @@ export function renderTasteAxisProfile({profile={},works=[],image,esc,evidence=(
   if(!axes.length)return '';
   const byId=new Map(works.map(work=>[work.id,work]));
   const established=axes.filter(axis=>!['insufficient','not-tested'].includes(axisStrength(axis))),pending=axes.filter(axis=>!established.includes(axis));
-  const sourceFor=axis=>({...axis,id:'axis-'+axis.key,module:'visual-axis',title:axis.title,text:axis.summary,alternatives:axis.alternatives||profile.limits||[]});
+  const sourceFor=axis=>({...axis,id:'axis-'+axis.key,module:'visual-axis',title:axis.title,text:null,alternatives:[axis.summary,...(axis.alternatives||profile.limits||[])].filter(Boolean)});
   function exampleFor(axis){
-    const example=axis.support?.find(item=>item.workIds?.length===2&&item.workIds.every(id=>byId.has(id))),ids=unique(example?.workIds||axis.displayWorkIds||[]).filter(id=>byId.has(id)).slice(0,2);
+    const example=axis.support?.find(item=>item.workIds?.length===2&&item.workIds.every(id=>byId.has(id)));
+    const ids=unique(example?.workIds||axis.displayWorkIds||[]).filter(id=>byId.has(id)).slice(0,2);
     if(!ids.length)return '';
-    return `<div class="taste-axis-example"><p>${example?'One of your comparisons':'Paintings compared'}</p><div class="taste-axis-example-pair">${ids.map((id,index)=>{const work=byId.get(id);return `<figure><span class="taste-axis-example-role" data-preferred="${!!example&&index===0}">${Array.isArray(example?.values)?example.values[index]>50?'Above neutral':example.values[index]<50?'Below neutral':'Neutral':example?(index===0?'Preferred':'Compared with'):'Rated painting'}</span><button type="button" data-action="deep-art" data-work="${esc(id)}" aria-label="View ${esc(short(work))}">${image(work)}</button><figcaption>${esc(short(work))}${Array.isArray(example?.values)?`<small>${example.values[index]} / 100</small>`:''}</figcaption></figure>`;}).join('')}</div>${Number.isFinite(example?.responseGap)?`<p>${example.responseGap}-point appeal gap</p>`:''}</div>`;
+    return `<div class="tp-axis-pictures">${ids.map(id=>{
+      const work=byId.get(id);
+      return `<button type="button" data-action="deep-art" data-work="${esc(id)}" aria-label="View ${esc(short(work))}" title="${esc(short(work))}">${image(work)}</button>`;
+    }).join('')}</div>`;
   }
-  return `<section class="taste-axis-profile" id="profile-axes"><div class="tp-section-heading"><p class="tp-kicker">Across your comparisons</p><h2>Visual profile</h2>${established.length?'<p class="taste-axis-legend"><i aria-hidden="true"></i>One block per painting group</p>':''}</div><div class="taste-axis-grid">${established.map(axis=>{
+  return `<section class="taste-axis-profile" id="profile-axes" aria-label="Visual profile"><h2>Visual profile</h2>
+    <div class="tp-axis-list">${established.map(axis=>{
     const selected=axisDirection(axis),parts=Array.isArray(axis.components)&&axis.components.length>1?axis.components:[axis];
     const strength=axisStrength(axis),strengthLabel={recurring:'Recurring pattern',tentative:'Early tendency',balanced:'No single rule'}[strength]||'More comparisons needed';
-    return `<article class="taste-axis-reading" id="axis-${esc(axis.key)}" data-axis-status="${esc(axis.status)}" style="--axis-colour:${tones[axis.key]||'#76695d'}"><header><h3>${esc(axis.title)}</h3><p class="taste-axis-direction">${esc(selected||'No clear direction')}</p><small data-strength="${esc(strength)}">${strengthLabel}</small>${axis.counter?.some(item=>/later|repeated/.test(item.sourceRole||''))?'<p class="taste-axis-later">Later choices included exceptions.</p>':''}</header><div class="taste-axis-tallies">${parts.map(part=>`<div>${parts.length>1?`<p class="taste-axis-component-name">${esc(componentNames[part.feature]||part.feature)}</p>`:''}${comparisonTally(part,esc)}</div>`).join('')}</div><div class="taste-axis-source">${exampleFor(axis)}${evidence(sourceFor(axis))}</div></article>`;
+    const side=axis.direction<0?0:axis.direction>0?1:2;
+    const text=side===2&&!(axis.positiveSetCount&&axis.negativeSetCount)?'Your choices are too close to separate.':axisCopy[axis.key]?.[side]||selected;
+    const colour=tones[axis.key]||'#76695d';
+    return `<article class="tp-axis-entry" id="axis-${esc(axis.key)}" data-axis-status="${esc(axis.status)}" style="--axis-colour:${colour}">
+      ${exampleFor(axis)}
+      <header><h3>${esc(axis.title)}</h3><p>${esc(text)}</p></header>
+      <details class="tp-evidence" data-evidence-title="${esc(axis.title)}"><summary aria-haspopup="dialog">View comparisons <span aria-hidden="true">↗</span></summary>
+        <div class="tp-evidence-body"><div class="tp-axis-counts" style="--axis-colour:${colour}">
+          <p>${esc(strengthLabel)}${side===2?' · '+esc(selected):''}</p>
+          ${parts.map(part=>`<div>${parts.length>1?`<p class="taste-axis-component-name">${esc(componentNames[part.feature]||part.feature)}</p>`:''}${comparisonTally(part,esc)}</div>`).join('')}
+          ${axis.counter?.some(item=>/later|repeated/.test(item.sourceRole||''))?'<small>Some later choices went the other way.</small>':''}
+        </div>${evidence(sourceFor(axis),{bodyOnly:true})}</div>
+      </details></article>`;
   }).join('')}</div>${pending.length?`<section class="taste-axis-pending"><header><h3>More comparisons needed</h3><p>These axes do not have enough contrasting choices yet.</p></header>${pending.map(axis=>`<article id="axis-${esc(axis.key)}" style="--axis-colour:${tones[axis.key]||'#76695d'}"><h4>${esc(axis.title)}</h4><span>${axisCount(axis)} ${axisCount(axis)===1?'group':'groups'} compared</span>${evidence(sourceFor(axis))}</article>`).join('')}</section>`:''}</section>`;
 }
 
@@ -84,13 +116,13 @@ export function renderTasteBoundaries({profile={},works=[],image,esc,evidence=()
   if(!findings.length)return '';
   const cards=findings.slice(0,3).map(item=>{
     const pair=item.supportPairs[0],high=byId.get(pair.highWorkId),low=byId.get(pair.lowWorkId),explicit=item.status==='explicit-choice-contrast';if(!high||!low)return '';
-    const figures=[[high,pair.highValue,explicit?'Favourite':item.displayNotes?.[high.id]||'Rated highly'],[low,pair.lowValue,explicit?'Explicitly disliked comparison':item.displayNotes?.[low.id]||'Lower-rated comparison']].map(([work,value,label])=>{
+    const figures=[[high,pair.highValue,explicit?'Favourite':item.displayNotes?.[high.id]||'Rated highly'],[low,pair.lowValue,explicit?'Disliked':item.displayNotes?.[low.id]||'Rated lower']].map(([work,value,label])=>{
       const notes=item.displayReviewNotes?.[work.id];
       return `<figure><button type="button" data-action="deep-art" data-work="${esc(work.id)}" aria-label="View ${esc(short(work))}">${image(work)}</button><figcaption><span class="taste-quality-counter-label">${esc(label)}${!explicit&&Number.isFinite(value)?` · ${value} / 100`:''}</span>${esc(short(work))}<small>${esc(work.artist||'')}</small>${notes?`<small class="taste-quality-exception-note"><b>Shared quality:</b> ${esc(notes.shared)}</small><small class="taste-quality-exception-note"><b>What differs:</b> ${esc(notes.contrast)}</small>`:''}</figcaption></figure>`;
     }).join('');
-    return `<article class="taste-quality-reading" style="--quality-colour:#827097"><header><p class="taste-quality-rival">Possible distinction · ${item.supportPairs.length} selected comparisons</p><h3>${esc(item.title)}</h3></header><p>${esc(item.text)}</p><div class="taste-quality-works">${figures}</div>${item.comparisonNote?`<p class="taste-quality-rival">${esc(item.comparisonNote)}</p>`:''}${evidence(item)}</article>`;
+    return `<article class="taste-quality-reading" style="--quality-colour:#827097"><header><p class="taste-quality-rival">${item.supportPairs.length} comparisons</p><h3>${esc(item.title)}</h3></header><p>${esc(item.text)}</p><div class="taste-quality-works">${figures}</div>${item.comparisonNote?`<p class="taste-quality-rival">${esc(item.comparisonNote)}</p>`:''}${evidence(item)}</article>`;
   }).join('');
-  return `<section class="taste-quality-section taste-boundaries" id="profile-boundaries"><div class="tp-section-heading"><h2>Possible distinctions to test</h2></div><div class="taste-quality-grid">${cards}</div></section>`;
+  return `<section class="taste-quality-section taste-boundaries" id="profile-boundaries"><div class="tp-section-heading"><h2>Where your choices differ</h2></div><div class="taste-quality-grid">${cards}</div></section>`;
 }
 
 export function renderDeclaredPreferences({profile={},works=[],image,esc,evidence=()=>''}={}){

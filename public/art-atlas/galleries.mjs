@@ -1,3 +1,4 @@
+import {committed} from './commit-event.mjs';
 import {PERSONAL_GALLERIES_KEY,PERSONAL_ROOM_SLOTS,PERSONAL_FLOOR_GRID,emptyPersonalGalleries,readPersonalGalleries,addPersonalGallery,renamePersonalGallery,addPersonalRoom,movePersonalRoom,renamePersonalRoom,removePersonalRoom,placePersonalWork,removePersonalWork,personalRoomPositions,personalGalleryWorkIds,resolvePersonalWork,personalGallerySearch,extractQuizGalleries,personalMuseumConnections} from './personal-galleries.mjs';
 import {artworkImageAttributes,setArtworkImage} from './artwork-image.mjs';
 import {updateArtworkCorners} from './artwork-corners.mjs';
@@ -32,7 +33,7 @@ export function createPersonalGalleries({app,works,storage,quizSessions=[],now=(
   function savedArt(g,id){const resolved=resolvePersonalWork(g,id,works);return resolved.work&&!resolved.unavailable?resolved.work:null;}
   const library=()=>personalGallerySearch(museumLibraryOrder(works),ui.query);
   function chooseNext(from){const all=library(),used=new Set(personalGalleryWorkIds(gallery())),start=all.findIndex(work=>work.id===from);ui.selected=null;for(let n=1;n<=all.length;n++){const index=(start+n+all.length)%all.length;if(!used.has(all[index].id)){ui.selected=all[index].id;ui.page=Math.floor(index/8);break;}}}
-  function persist(){if(unreadable||!storageAvailable)return false;try{storage.setItem(PERSONAL_GALLERIES_KEY,JSON.stringify(state));return true;}catch{storageAvailable=false;ui.status='These changes could not be saved in this browser. Download your galleries to keep them.';return false;}}
+  function persist(){if(unreadable||!storageAvailable)return false;try{storage.setItem(PERSONAL_GALLERIES_KEY,JSON.stringify(state));committed(PERSONAL_GALLERIES_KEY);return true;}catch{storageAvailable=false;ui.status='These changes could not be saved in this browser. Download your galleries to keep them.';return false;}}
   function apply(result,message,{advance=null,recordUndo=true}={}){if(!result.ok){ui.status=result.message;render();return false;}if(recordUndo)undo.push(structuredClone(state));if(undo.length>30)undo.shift();state=result.state;ui.galleryId=result.galleryId||ui.galleryId;if(result.roomId!==undefined)ui.roomId=result.roomId;ui.status=message||'';if(advance)chooseNext(advance);persist();render();return true;}
   function artButton(work,{origin='library',className='',selected=false,draggable=false}={}){
     return `<button type="button" class="pg-art ${className}" data-action="pg-inspect" data-work="${esc(work.id)}" data-origin="${origin}" ${draggable?`data-pg-drag="${esc(work.id)}"`:''} aria-label="View ${esc(short(work))}" aria-pressed="${selected}"><span class="art-visual">${image(work)}</span></button>`;
