@@ -2,10 +2,11 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Link, useLocation, useNavigate, useParams} from 'react-router-dom';
 import {profile} from '../../data/profile';
 import {canonicalProjectId} from '../../data/projectAliases';
-import TldrToggle from '../Tldr/TldrToggle';
-import {homeProjects, projectInTopic, relatedRecords, topicNames, topics} from './homeProjects';
-import HomeProjectMap from './HomeProjectMap';
+import {ProfileHeader, ProfileOverview, Research, TalkList} from './Profile';
+import {homeProjects, topicNames, topics} from './homeProjects';
+import HomeProjectMap, {usePhoneLayout} from './HomeProjectMap';
 import './Home.css';
+import './Profile.css';
 
 const images = [
     {src:'/home/clusters-overview.png',title:'Point-cloud study',alt:'Four colored point clusters with different shapes and densities'},
@@ -26,10 +27,8 @@ function Description({text}) {
 }
 
 export default function Home() {
-    const [highlight,setHighlight]=useState(null);
-    const [pinned,setPinned]=useState(null);
-    const selection=highlight??pinned;
-    const pin=next=>{setPinned(current=>current?.kind===next.kind&&current.id===next.id?null:next);setHighlight(null);};
+    const controller=useRef(null);
+    const phone=usePhoneLayout();
     const [extraDialog,setExtraDialog]=useState(null);
     const [archiveOpen,setArchiveOpen]=useState(false);
     const dialogRef=useRef(null);
@@ -72,63 +71,32 @@ export default function Home() {
         setExtraDialog(null);
         if(id)navigate(location.state?.returnTo||'/',{replace:true});
     };
-    const highlightProps=item=>({onPointerEnter:()=>setHighlight(item),onPointerLeave:()=>setHighlight(null),onFocus:()=>setHighlight(item),onBlur:()=>setHighlight(null)});
-    const related=project=>selection?.kind==='record'?relatedRecords.find(record=>record.id===selection.id)?.projectId===project.id:selection?.kind==='project'?selection.id===project.id:selection?.kind==='topic'?projectInTopic(project,selection.id):selection?.kind==='affiliation'?project.affiliations.includes(selection.id):false;
-    const recordRelated=recordId=>{const record=relatedRecords.find(item=>item.id===recordId);return selection?.kind==='record'?selection.id===recordId:record.projectId?related(homeProjects.find(project=>project.id===record.projectId)):selection?.kind==='topic'?selection.id===record.topicId:selection?.kind==='project'?projectInTopic(homeProjects.find(project=>project.id===selection.id),record.topicId):false;};
-    const projectLink=project=> <Link to={`/projects/${project.id}`} state={{returnTo:location.pathname+location.hash}}
-        className={`home-link ${related(project)?'is-active':''}`} {...highlightProps({kind:'project',id:project.id})}>{project.title}</Link>;
-    const research=topics.filter(topic=>topic.research);
+    const openTalk=record=>setExtraDialog({type:'talks',recordId:record.id});
+    const projectLink=project=><Link to={'/projects/'+project.id} state={{returnTo:location.pathname+location.hash}} className="home-link">{project.title}</Link>;
+    const map=<HomeProjectMap phone={phone} controller={controller} onOpen={openProject}/>;
 
     return <div className="homepage-shell">
         <a className="home-skip" href="#home-content">Skip to content</a>
         <main className="homepage" id="home-content">
-            <header className="home-header">
-                <h1>{profile.name}</h1>
-                <TldrToggle/>
-                <div className="home-header-details">
-                    <p className="home-role">{profile.role}</p>
-                    <div className="home-contact"><EmailLink/><CvLink/><GitHubLink/><a className="home-link" href="#writing">Writing</a></div>
-                </div>
-                <Link className="home-link home-experience" to="/experience">
-                    <svg className="home-experience-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle cx="12" cy="12" r="5.5"/>
-                        <ellipse cx="12" cy="12" rx="11" ry="3.8" transform="rotate(-32 12 12)"/>
-                        <circle cx="19.4" cy="4.7" r="1.5" className="home-experience-star"/>
-                    </svg>
-                    <span>Space Train · 3D portfolio</span>
-                </Link>
-            </header>
-            <Row label="Now" className="home-current"><div className="home-current-grid">{profile.experience.slice(0,3).map(item=><article key={item.organization}>
-                <div className="home-current-heading"><h3>{item.organization.startsWith('MAKERS')?<button className="home-current-select" aria-pressed={pinned?.id==='makers'} onClick={()=>{pin({kind:'affiliation',id:'makers'});document.querySelector('.home-map')?.scrollIntoView({block:'center'});}}>{item.organization}</button>:item.organization}</h3><span>{item.dates.replace(' to present','–present')}</span></div>
-                <p>{item.role}</p>
-                <div className="home-context-links">{item.organization.startsWith('MAKERS')?<><a className="home-link" href={item.url} target="_blank" rel="noopener noreferrer">makers.itam.mx</a><a className="home-link" href="https://makers.itam.mx/proyectos" target="_blank" rel="noopener noreferrer">Computer Science projects</a></>:item.url&&<a className="home-link" href={item.url} target="_blank" rel="noopener noreferrer">{item.url}</a>}</div>
-            </article>)}</div></Row>
-            <div className="home-workspace">
-            <aside className="home-research-sidebar"><h2>Research</h2><div className="home-themes" role="region" aria-label="Research themes">{research.map(topic=><article key={topic.id} className={selection?.kind==='topic'&&selection.id===topic.id?'is-active':''} {...highlightProps({kind:'topic',id:topic.id})}>
-                <h3><button className="home-theme-button" aria-pressed={pinned?.kind==='topic'&&pinned.id===topic.id} onClick={()=>pin({kind:'topic',id:topic.id})}>{topic.name}</button></h3><p className="home-muted">{topic.summary}</p>{topic.id==='data-science'&&<button className="home-link home-subtopic" onClick={()=>pin({kind:'topic',id:'geospatial'})}>Geospatial projects ↗</button>}
-                <ul>{topic.highlights.map(projectId=><li key={projectId}>{projectLink(homeProjects.find(item=>item.id===projectId))}</li>)}
-                    {topic.id==='nlp'&&<li><a className="home-link" {...highlightProps({kind:'record',id:'icits-2025'})} href={profile.publication.url} target="_blank" rel="noopener noreferrer">ICITS 2025 paper</a></li>}</ul>
-            </article>)}</div>
-                <section className="home-sidebar-teaching" aria-label="Teaching">
-                    <h2><button className="home-theme-button" aria-pressed={pinned?.kind==='topic'&&pinned.id==='teaching'} onClick={()=>pin({kind:'topic',id:'teaching'})}>Teaching</button></h2>
-                    <article {...highlightProps({kind:'project',id:31})}><h3><button className="home-talk-title" onClick={()=>openProject(31)}>MIT IAP · MIT Sloan</button></h3><p className="home-muted">{profile.teaching}</p></article>
-                    <ul><li>{projectLink(homeProjects.find(project=>project.id===28))}</li></ul>
-                </section>
-            </aside>
-            <HomeProjectMap projects={homeProjects} highlight={highlight} onHighlight={setHighlight} onOpen={openProject} pinned={pinned} onPin={setPinned} onOpenRecord={record=>setExtraDialog({type:record.kind==='publication'?'publication':'talks',recordId:record.id})}/>
-            </div>
-            <div className="home-reading">
-                <Row label="Publications" {...highlightProps({kind:'record',id:'icits-2025'})} className={`home-publication ${recordRelated('icits-2025')?'is-related':''}`}>
+            <ProfileHeader/>
+            {!phone&&map}
+            <div className="profile-notes">
+              <ProfileOverview/>
+              {phone&&map}
+              <Research controller={controller} projects={homeProjects} open={openProject}/>
+              <div className="home-reading">
+                <Row label="Publications" className="home-publication">
                     <a className="home-link home-paper" href={profile.publication.url} target="_blank" rel="noopener noreferrer">{profile.publication.title}</a>
                     <p className="home-muted">{profile.publication.authors}</p><p className="home-muted">{profile.publication.shortVenue}</p>
                 </Row>
-                <Row label="Seminars and talks" className="home-seminars">
-                    <ul className="home-seminar-list">{profile.talks.map((talk,index)=><li key={talk.title+talk.date} className={recordRelated('seminar-'+index)?'is-active':''} {...highlightProps({kind:'record',id:'seminar-'+index})}>
-                        <time className="home-seminar-date">{talk.date}</time>
-                        <article><h3><button className="home-talk-title" aria-describedby={'home-talk-subject-'+index} onClick={()=>setExtraDialog({type:'talks',recordId:'seminar-'+index})}>{talk.series}</button></h3><p className="home-seminar-subject" id={'home-talk-subject-'+index}>{talk.shortTitle||talk.title}</p><p className="home-muted">{talk.institution}</p></article>
-                    </li>)}</ul>
-                </Row>
-                <Row label="Past experience" className="home-history"><ul>{profile.experience.slice(3).map(item=><li key={item.organization}>
+                <TalkList openRecord={openTalk}/>
+                <section className="teaching-notes">
+                    <h2>Teaching</h2>
+                    <h3><button onClick={()=>openProject(31)}>MIT IAP · MIT Sloan</button></h3>
+                    <p>{profile.teaching}</p>
+                    <div className="reading-links">{projectLink(homeProjects.find(p=>p.id===28))}</div>
+                </section>
+                <Row label="Earlier experience" className="home-history"><ul>{profile.earlier.map(item=><li key={item.organization}>
                     <div className="home-history-heading"><h3>{item.organization}</h3><span className="home-muted">{item.dates}</span></div>
                     <p>{item.role}</p><p className="home-muted">{item.description}</p>
                 </li>)}</ul></Row>
@@ -141,6 +109,7 @@ export default function Home() {
             </div>
             <div className="home-images"><div className="home-images-grid">{images.map((image,index)=><figure key={image.src}><button aria-label={`Enlarge ${image.title}`} onClick={()=>setExtraDialog({type:'image',index})}><img src={image.src} alt={image.alt} width={index===0?1959:1320} height={index===0?1125:1160} loading="lazy"/></button></figure>)}</div></div>
             <footer className="home-footer"><span>{profile.fullName}</span><div><CvLink/><GitHubLink/><EmailLink/></div></footer>
+            </div>
         </main>
         <dialog ref={dialogRef} className="home-dialog" aria-labelledby="home-dialog-title" onCancel={event=>{event.preventDefault();closeDialog();}} onClick={event=>{
             if(event.target!==event.currentTarget)return;

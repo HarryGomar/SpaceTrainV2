@@ -21,7 +21,6 @@
       "Valdés, F., Gomar, R. H., & Méndez, D. A. (2025). Comparative Analysis of Information Extraction Techniques in the Mexican Legal System. In Information Technology and Systems, ICITS 2025, Volume 3, Conference proceedings, Lecture Notes in Networks and Systems."
     ]
   },
-
   {
     "id": 9,
     "title": "Ethics Survey Answer Clustering",
@@ -242,20 +241,6 @@
     "liveUrl": null
   },
   {
-    "id": 21,
-    "title": "AuthentiQR",
-    "image": "/ProjectImages/WIP.png",
-    "description": "Android app that checks a QR code's destination against security APIs and databases before opening it. First place, ITAM Hackathon 2023.",
-    "category": "Software",
-    "scope": "Medium",
-    "motivation": "Competition",
-    "years": "2023",
-    "skills": ["Android", "Java/Kotlin", "Security APIs"],
-    "status": "Inactive",
-    "githubUrl": null,
-    "liveUrl": null
-  },
-  {
     "id": 22,
     "title": "Latent Lull",
     "image": "/ProjectImages/WIP.png",
@@ -266,48 +251,6 @@
     "years": "Ongoing",
     "skills": ["Unity", "C#", "Blender"],
     "status": "Active",
-    "githubUrl": null,
-    "liveUrl": null
-  },
-  {
-    "id": 23,
-    "title": "Ultimate Tic-Tac-Toe AI",
-    "image": "/ProjectImages/WIP.png",
-    "description": "Ultimate Tic-Tac-Toe engine and AI opponent for a fifth-semester Artificial Intelligence course. Minimax with alpha-beta pruning, with a neural network as the board evaluation function.",
-    "category": "Software",
-    "scope": "Small",
-    "motivation": "Academic",
-    "years": "2024",
-    "skills": ["Python", "Neural Networks", "Minimax"],
-    "status": "Inactive",
-    "githubUrl": null,
-    "liveUrl": null
-  },
-  {
-    "id": 24,
-    "title": "La Baldosa de Hisarlik",
-    "image": "/ProjectImages/WIP.png",
-    "description": "Unity piece that tells the Trojan Horse story from the Iliad through the images on a single excavated tile. Based on an earlier OpenGL animation.",
-    "category": "Software",
-    "scope": "Medium",
-    "motivation": "Academic",
-    "years": "2023-2024",
-    "skills": ["Unity", "Blender", "OpenGL", "C#"],
-    "status": "Inactive",
-    "githubUrl": null,
-    "liveUrl": null
-  },
-  {
-    "id": 25,
-    "title": "Mara Triangle Safari Route Simulation",
-    "image": "/ProjectImages/WIP.png",
-    "description": "Rule-based agent simulation of 15 animal species in the Mara Triangle. Tests how safari vehicles on designated routes change animal behaviour and distribution.",
-    "category": "Software",
-    "scope": "Small",
-    "motivation": "Academic",
-    "years": "2024",
-    "skills": ["Python", "Agent-Based Simulation"],
-    "status": "Inactive",
     "githubUrl": null,
     "liveUrl": null
   },
@@ -355,19 +298,29 @@
   },
   {
     "id": 32,
-    "title": "Hierarchical topic modeling and Tree Atlas",
+    "title": "Hierarchical Topic Modeling (HTM)",
     "image": "/ProjectImages/WIP.png",
-    "description": "Methods for organizing document collections into readable topic hierarchies. Grouping, parent–child structure and topic labels are handled as separate steps. Embedding and lexical representations, generated labels and bounded repairs are compared on banking questions, DBpedia texts and Mexican legal documents.\n\nTree Atlas shows each tree with its documents, nearest neighbours, source evidence and evaluation results. Ongoing. Some changes improve fine-grained grouping but damage broader structure; failures are kept alongside results.",
+    "description": "How well can a model group documents into broad topics and more specific subtopics? I compared methods for building and labeling these hierarchies using bank customer questions, DBpedia articles and Mexican legal texts.\n\nA change that improves individual clusters can make the overall hierarchy harder to follow. The visualization lets you inspect each topic alongside its source documents, nearest neighbors and evaluation scores.",
     "category": "NLP",
     "scope": "Large",
     "motivation": "Makers",
     "years": "2026",
     "contribution": "Research, implementation and visualization",
-    "skills": ["Topic Modeling", "Embeddings", "Clustering", "NLP", "Interactive Visualization"],
+    "skills": [
+      "Topic Modeling",
+      "Embeddings",
+      "Clustering",
+      "NLP",
+      "Interactive Visualization"
+    ],
     "status": "Active",
     "githubUrl": null,
     "liveUrl": null,
-    "relatedProjectIds": [7, 36]
+    "relatedProjectIds": [
+      7,
+      36
+    ],
+    "shortName": "HTM"
   },
   {
     "id": 33,
@@ -449,5 +402,34 @@
     "githubUrl": null,
     "liveUrl": null,
     "relatedProjectIds": [36]
+  },
+  {
+    "id": 38,
+    "title": "Art Atlas",
+    "years": "2026",
+    "description": "Which paintings do you keep coming back to? Art Atlas lets you arrange paintings, compare them in pairs and explore what your choices have in common.\n\nYour profile connects each pattern to the paintings behind it, including the works that break the pattern.",
+    "links": [
+      {
+        "label": "Open Art Atlas",
+        "url": "/art-atlas/"
+      }
+    ],
+    "image": "/ProjectImages/WIP.png",
+    "skills": [],
+    "category": "Software",
+    "motivation": "Personal",
+    "scope": "Large"
+  },
+  {
+    "id": 39,
+    "title": "Trading Table",
+    "years": "2026",
+    "contribution": "Freelance · Product design and prototyping",
+    "description": "An interactive prototype for finding a table and booking a restaurant.\n\nDiners can change the date, time and party size in one search bar, filter restaurants and review their contact details before booking.",
+    "image": "/ProjectImages/WIP.png",
+    "skills": [],
+    "category": "Software",
+    "motivation": "Freelance",
+    "scope": "Large"
   }
 ]

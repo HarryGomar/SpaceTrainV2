@@ -7,14 +7,14 @@ const cvById = new Map(profile.projects.map(project => [cvIds[project.id], proje
 // Research topics lead the page; the rest describe what else the archive contains.
 export const topics = [
     {id:'nlp',name:'NLP and information extraction',label:'NLP',research:true,x:15,y:18,
-        summary:'Turning legal texts, catalogues, requirements and scanned records into structured data.',highlights:[7,14]},
+        summary:'Extracting citations from Mexican law and analyzing parliamentary debates.',highlights:[7,36]},
     {id:'representation',name:'Representation learning',label:'Representation learning',research:true,x:55,y:37,
-        summary:'Embedding-based methods for text, places and sequences, now on Mantis with the Kellis Lab at MIT CSAIL.',highlights:[32,16]},
+        summary:'Using embeddings to compare texts, places and sequences.',highlights:[32,16]},
     {id:'data-science',name:'Data science',label:'Data science',research:true,x:91,y:14,
-        summary:'Statistical learning for football, economic data and location planning.',highlights:[13,30]},
+        summary:'Modeling football matches, mapping informal commerce and reconstructing transit routes.',highlights:[13,30,14]},
     {id:'geospatial',name:'Geospatial',label:'Geospatial',parent:'data-science',x:82,y:43,
         summary:'Location planning and policy analysis built on public and economic data.',highlights:[30,12]},
-    {id:'software',name:'Software and games',label:'Software',x:65,y:79,
+    {id:'software',name:'Software',label:'Software',x:65,y:79,
         summary:'Web apps, games and simulations, built end to end.'},
     {id:'hardware',name:'Hardware',label:'Hardware',x:24,y:95,
         summary:'Digital logic, embedded systems and fabrication.'},
@@ -26,10 +26,10 @@ export const topicById = new Map(topics.map(topic => [topic.id, topic]));
 // The first topic is the project's home in the archive; the others are real overlaps.
 const projectTopics = {
     7:['nlp','representation'], 9:['nlp','representation'], 10:['representation'], 11:['nlp'],
-    12:['geospatial'], 13:['data-science'], 14:['geospatial','nlp'], 15:['nlp'], 16:['software','geospatial','representation'],
-    30:['geospatial'], 31:['teaching'], 17:['software','teaching'], 18:['software'], 19:['software'],
-    20:['software'], 21:['software'], 22:['software'], 23:['software'], 24:['software'],
-    25:['software'], 26:['hardware'], 27:['hardware'], 28:['hardware','teaching'],
+    12:['geospatial'], 13:['data-science'], 14:['geospatial'], 15:['nlp'], 16:['software','geospatial','representation'],
+    30:['geospatial'], 31:['teaching','representation'], 17:['software','teaching'], 18:['software'], 19:['software'],
+    20:['software'], 22:['software'], 38:['software'], 39:['software'],
+    26:['hardware'], 27:['hardware'], 28:['hardware','teaching'],
     32:['representation','nlp'], 33:['software'], 34:['software','representation'],
     35:['teaching','software'], 36:['nlp','representation'], 37:['nlp'],
 };
@@ -38,9 +38,9 @@ const shortNames = {
     7:'Universo de Leyes', 9:'Ethics survey', 10:'Futbol Transformer', 11:'COSMIC',
     12:'ANTAD pharmacies', 13:'Gol Tempranero', 14:'SEMOVI routes', 15:'Auto-parts catalogues', 16:'Tellus',
     30:'Informality', 31:'MIT teaching', 17:'El Critón', 18:'Space Train', 19:'CASAPP', 20:'Datodos',
-    21:'AuthentiQR', 22:'Latent Lull', 23:'Tic-tac-toe AI', 24:'Baldosa', 25:'Safari sim',
+    22:'Latent Lull',
     26:'Sense It', 27:'Logic-gate CPU', 28:'3D scanning',
-    32:'Tree Atlas', 33:'MAKERS platform', 34:'Mapa ITAM · Atlas', 35:'Espacios Latentes',
+    33:'MAKERS platform', 34:'Mapa ITAM · Atlas', 35:'Espacios Latentes',
     36:'Congreso', 37:'Music criticism',
 };
 
@@ -49,7 +49,7 @@ export const homeProjects = archive.map(project => {
     return {
         ...project,
         title: cv?.title || project.title,
-        shortName: shortNames[project.id] || project.title,
+        shortName: project.shortName || shortNames[project.id] || project.title,
         topics: projectTopics[project.id] || ['software'],
         affiliations: project.motivation==='Makers'||[7,17].includes(project.id) ? ['makers'] : [],
         summary: cv?.summary || project.description.split(/\.\s|\.\n/)[0].replace(/\.$/, '') + '.',
@@ -65,8 +65,8 @@ export const projectsInTopic = (projects, topicId) => projects.filter(project =>
 const positions = {
     7:[34,62], 9:[34,20], 10:[64,22], 11:[5,6], 15:[5,36],
     13:[94,24], 14:[56,6], 12:[94,36], 30:[82,58], 16:[68,55],
-    17:[43,84], 18:[59,96], 19:[72,95], 20:[86,95], 21:[94,80],
-    22:[88,68], 23:[79,83], 24:[47,96], 25:[94,55],
+    17:[43,84], 18:[59,96], 19:[72,95], 20:[86,95], 38:[94,80],
+    22:[88,68], 39:[47,96],
     31:[5,66], 26:[36,95], 27:[5,96], 28:[5,82],
     32:[34,34], 33:[74,68], 34:[56,58], 35:[39,73], 36:[34,48], 37:[5,47],
 };

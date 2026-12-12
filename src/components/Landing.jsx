@@ -150,7 +150,7 @@ const Landing = () => {
                             <div className="w-full flex flex-col justify-center items-start text-left">
                                 <h2 className="font-bold leading-none" style={{ fontSize: isMobile ? '2.75rem' : '6cqi' }}>HARRY</h2>
                                 <h2 className="font-bold leading-none" style={{ fontSize: isMobile ? '2.75rem' : '6cqi' }}>GOMAR</h2>
-                                <p className="leading-tight text-white/80 mt-2" style={{ fontSize: isMobile ? '1rem' : '1.5cqi' }}>Computer Engineering student</p>
+                                <p className="leading-tight text-white/80 mt-2" style={{ fontSize: isMobile ? '1rem' : '1.5cqi' }}>Computer Engineering graduate</p>
                                 <p className="text-white/50 leading-tight" style={{ fontSize: isMobile ? '1rem' : '1.5cqi' }}>harrygomardawson@gmail.com</p>
                             </div>
                             {/* Description Container */}
